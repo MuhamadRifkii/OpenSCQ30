@@ -80,12 +80,6 @@ fn main() -> anyhow::Result<()> {
                 .min_width(680.0)
                 .min_height(520.0),
         );
-    #[cfg(not(target_os = "linux"))]
-    {
-        cosmic_settings = cosmic_settings
-            .client_decorations(false)
-            .transparent(false);
-    }
     cosmic_settings = match config.get().theme {
         config::AppTheme::System => cosmic_settings,
         custom => cosmic_settings.theme(theme::resolve_cosmic_theme(custom, None)),

@@ -174,18 +174,7 @@ impl Application for AppModel {
         &mut self.core
     }
 
-    #[allow(unused_mut)]
-    fn init(mut core: Core, flags: Self::Flags) -> (Self, cosmic::app::Task<Self::Message>) {
-        #[cfg(not(target_os = "linux"))]
-        {
-            core.window.show_headerbar = false;
-            core.window.show_close = false;
-            core.window.show_maximize = false;
-            core.window.show_minimize = false;
-            core.window.sharp_corners = true;
-            core.window.border_padding = Some(0);
-        }
-
+    fn init(core: Core, flags: Self::Flags) -> (Self, cosmic::app::Task<Self::Message>) {
         let about = widget::about::About::default()
             .name(fl!("openscq30"))
             .icon(crate::icons::openscq30())
@@ -231,12 +220,10 @@ impl Application for AppModel {
             pending_window_size: None,
         };
         let command = app.update_title();
-        let titlebar_cmd = app.apply_windows_titlebar_style();
         (
             app,
             cosmic::Task::batch([
                 command,
-                titlebar_cmd,
                 task.map(Message::DeviceSelectionScreen).map(Into::into),
             ]),
         )
@@ -854,22 +841,6 @@ impl Application for AppModel {
         }
         Task::none()
     }
-
-    fn system_theme_mode_update(
-        &mut self,
-        _keys: &[&'static str],
-        new_theme: &cosmic::cosmic_theme::ThemeMode,
-    ) -> cosmic::app::Task<Self::Message> {
-        if matches!(self.config.get().theme, AppTheme::System) {
-            let resolved = if new_theme.is_dark {
-                cosmic::Theme::dark()
-            } else {
-                cosmic::Theme::light()
-            };
-            return self.apply_windows_titlebar_style_for(&resolved);
-        }
-        Task::none()
-    }
 }
 
 impl AppModel {
@@ -878,83 +849,7 @@ impl AppModel {
             self.config.get().theme,
             Some(self.core.system_theme()),
         );
-        let titlebar_cmd = self.apply_windows_titlebar_style_for(&resolved);
-        Task::batch([cosmic::command::set_theme(resolved), titlebar_cmd])
-    }
-
-    fn apply_windows_titlebar_style(&self) -> cosmic::app::Task<Message> {
-        let resolved = crate::theme::resolve_cosmic_theme(
-            self.config.get().theme,
-            Some(self.core.system_theme()),
-        );
-        self.apply_windows_titlebar_style_for(&resolved)
-    }
-
-    #[cfg(target_os = "windows")]
-    fn apply_windows_titlebar_style_for(
-        &self,
-        theme: &cosmic::Theme,
-    ) -> cosmic::app::Task<Message> {
-        let Some(id) = self.core.main_window_id() else {
-            return Task::none();
-        };
-        let palette = crate::theme::SoundcorePalette::from_theme(theme);
-        let is_dark = palette.is_dark;
-        let caption = colorref(palette.background);
-        let text = colorref(palette.text_primary);
-        let border = colorref(palette.surface_card);
-
-        cosmic::iced::window::run_with_handle(id, move |handle| {
-            use cosmic::iced::window::raw_window_handle::RawWindowHandle;
-            use windows::Win32::{
-                Foundation::HWND,
-                Graphics::Dwm::{
-                    DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
-                    DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
-                },
-            };
-
-            if let RawWindowHandle::Win32(win32) = handle.as_raw() {
-                let hwnd = HWND(win32.hwnd.get() as *mut core::ffi::c_void);
-                let dark_mode: i32 = i32::from(is_dark);
-                unsafe {
-                    let _ = DwmSetWindowAttribute(
-                        hwnd,
-                        DWMWA_USE_IMMERSIVE_DARK_MODE,
-                        std::ptr::from_ref(&dark_mode).cast(),
-                        std::mem::size_of::<i32>() as u32,
-                    );
-                    let _ = DwmSetWindowAttribute(
-                        hwnd,
-                        DWMWA_CAPTION_COLOR,
-                        std::ptr::from_ref(&caption).cast(),
-                        std::mem::size_of::<u32>() as u32,
-                    );
-                    let _ = DwmSetWindowAttribute(
-                        hwnd,
-                        DWMWA_TEXT_COLOR,
-                        std::ptr::from_ref(&text).cast(),
-                        std::mem::size_of::<u32>() as u32,
-                    );
-                    let _ = DwmSetWindowAttribute(
-                        hwnd,
-                        DWMWA_BORDER_COLOR,
-                        std::ptr::from_ref(&border).cast(),
-                        std::mem::size_of::<u32>() as u32,
-                    );
-                }
-            }
-            Message::None
-        })
-        .map(Into::into)
-    }
-
-    #[cfg(not(target_os = "windows"))]
-    fn apply_windows_titlebar_style_for(
-        &self,
-        _theme: &cosmic::Theme,
-    ) -> cosmic::app::Task<Message> {
-        Task::none()
+        cosmic::command::set_theme(resolved)
     }
 
     pub fn update_title(&mut self) -> cosmic::app::Task<Message> {
@@ -1090,14 +985,6 @@ impl AppModel {
         }
         self.sync_context_drawer();
     }
-}
-
-#[cfg(target_os = "windows")]
-fn colorref(c: cosmic::iced::Color) -> u32 {
-    let r = (c.r.clamp(0.0, 1.0) * 255.0).round() as u32;
-    let g = (c.g.clamp(0.0, 1.0) * 255.0).round() as u32;
-    let b = (c.b.clamp(0.0, 1.0) * 255.0).round() as u32;
-    r | (g << 8) | (b << 16)
 }
 
 fn key_binds() -> HashMap<KeyBind, KeyBindAction> {

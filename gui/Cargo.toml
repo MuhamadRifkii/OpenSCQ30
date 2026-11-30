@@ -50,11 +50,7 @@ libcosmic = { workspace = true, features = ["wayland"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 sysinfo = { workspace = true }
-windows = { workspace = true, features = [
-    "Win32_Foundation",
-    "Win32_Graphics_Dwm",
-    "Win32_System_Console",
-] }
+windows = { workspace = true, features = ["Win32_System_Console"] }
 
 [dev-dependencies]
 tempfile = { workspace = true }
