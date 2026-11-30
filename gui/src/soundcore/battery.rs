@@ -110,12 +110,57 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for CaseBadgeCanvas 
     }
 }
 
-pub fn battery_strip<'a, M: 'a>(summary: &BatterySummary) -> Element<'a, M> {
-    battery_strip_inner(summary, false)
-}
-
 pub fn compact_battery_strip<'a, M: 'a>(summary: &BatterySummary) -> Element<'a, M> {
     battery_strip_inner(summary, true)
+}
+
+pub fn hero_battery_cards<'a, M: 'a>(summary: &BatterySummary) -> Element<'a, M> {
+    let mut items = Vec::new();
+    let bar_width = 76.0;
+
+    if let Some(left) = summary.left {
+        items.push(battery_item(
+            ear_badge("L", 16),
+            left,
+            summary.left_charging,
+            bar_width,
+            false,
+        ));
+    }
+    if let Some(right) = summary.right {
+        items.push(battery_item(
+            ear_badge("R", 16),
+            right,
+            summary.right_charging,
+            bar_width,
+            false,
+        ));
+    }
+    if let Some(case_level) = summary.case_level {
+        items.push(battery_item(
+            case_badge(16),
+            case_level,
+            false,
+            bar_width,
+            false,
+        ));
+    }
+    if items.is_empty()
+        && let Some(single) = summary.single
+    {
+        items.push(battery_item(
+            icons::tinted_secondary(icons::headphones(), 16),
+            single,
+            summary.left_charging,
+            116.0,
+            false,
+        ));
+    }
+
+    widget::row::with_children(items)
+        .spacing(16)
+        .align_y(Alignment::Center)
+        .into()
 }
 
 fn battery_strip_inner<'a, M: 'a>(summary: &BatterySummary, compact: bool) -> Element<'a, M> {

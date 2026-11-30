@@ -17,10 +17,9 @@ use crate::{
     soundcore::{
         SoundcoreMessage,
         helpers::{get_i32_range, get_info, get_select, get_toggle, parse_db_value},
-        sound_effects::subpage_header,
     },
     theme::{
-        SOUNDCORE_AMBER, SOUNDCORE_BLUE, SOUNDCORE_CORAL, SoundcorePalette, centered_page,
+        SOUNDCORE_AMBER, SOUNDCORE_BLUE, SOUNDCORE_CORAL, SoundcorePalette, desktop_page,
         pill_button_style, secondary_text, soundcore_card, transparent_row_button_style,
     },
 };
@@ -37,12 +36,12 @@ pub fn view<'a>(
     displayed_db: f32,
     wave_phase: f32,
     show_info: bool,
+    content_width: f32,
 ) -> Element<'a, DeviceMessage> {
     let limit_enabled = get_toggle(settings, SettingId::LimitHighVolume).unwrap_or(false);
     let (limit_range, current_limit) = get_i32_range(settings, SettingId::LimitHighVolumeDbLimit)
         .map_or((75..=100, 90), |(r, v)| (r.range.clone(), v));
-    let raw_db = get_info(settings, SettingId::LimitHighVolumeCurrentDb)
-        .and_then(parse_db_value);
+    let raw_db = get_info(settings, SettingId::LimitHighVolumeCurrentDb).and_then(parse_db_value);
     let shown_db = if displayed_db <= 0.01 {
         raw_db.unwrap_or(0) as f32
     } else {
@@ -58,40 +57,19 @@ pub fn view<'a>(
         VolumeStatusLevel::Normal
     };
 
-    let mut col = widget::column::with_capacity(6).spacing(14);
-    col = col.push(
-        widget::row![
-            widget::container(subpage_header(fl!("safe-volume"))).width(Length::Fill),
-            widget::button::custom(icons::tinted_secondary(icons::info(), 20))
-                .class(transparent_row_button_style(18.0))
-                .padding([8, 10])
-                .on_press(DeviceMessage::Soundcore(
-                    SoundcoreMessage::ToggleSafeVolumeInfo,
-                )),
-        ]
-        .align_y(Alignment::Center)
-        .width(Length::Fill),
-    );
-
-    if show_info {
-        col = col.push(
-            widget::container(secondary_text(fl!("safe-volume-info"), 12.0))
-                .padding([12, 14])
-                .width(Length::Fill)
-                .class(theme::Container::custom(|theme| {
-                    let p = SoundcorePalette::from_theme(theme);
-                    widget::container::Style {
-                        background: Some(Background::Color(p.surface_elevated)),
-                        border: Border {
-                            color: p.divider,
-                            width: 1.0,
-                            radius: 14.0.into(),
-                        },
-                        ..Default::default()
-                    }
-                })),
-        );
-    }
+    let header = widget::row![
+        widget::text::title2(fl!("safe-volume"))
+            .font(cosmic::font::bold())
+            .width(Length::Fill),
+        widget::button::custom(icons::tinted_secondary(icons::info(), 20))
+            .class(transparent_row_button_style(18.0))
+            .padding([8, 10])
+            .on_press(DeviceMessage::Soundcore(
+                SoundcoreMessage::ToggleSafeVolumeInfo,
+            )),
+    ]
+    .align_y(Alignment::Center)
+    .width(Length::Fill);
 
     let (status_text, status_color) = match status_level {
         VolumeStatusLevel::Normal => (fl!("volume-status-normal"), SoundcorePalette::from_color_cyan()),
@@ -99,7 +77,7 @@ pub fn view<'a>(
         VolumeStatusLevel::High => (fl!("volume-status-high"), SOUNDCORE_CORAL),
     };
 
-    let meter_card = soundcore_card(
+    let meter_card: Element<'a, DeviceMessage> = soundcore_card(
         widget::column![
             widget::text::body(fl!("current-headphone-volume")).size(14),
             widget::row![
@@ -125,7 +103,7 @@ pub fn view<'a>(
                     has_reading: raw_db.is_some(),
                 })
                 .width(Length::Fill)
-                .height(250.0),
+                .height(260.0),
             )
             .width(Length::Fill)
             .align_x(iced::alignment::Horizontal::Center),
@@ -133,8 +111,85 @@ pub fn view<'a>(
         .spacing(12)
         .align_x(Alignment::Center)
         .width(Length::Fill),
+    )
+    .into();
+
+    let mut right_items: Vec<Element<'a, DeviceMessage>> = Vec::new();
+
+    if show_info {
+        right_items.push(
+            widget::container(secondary_text(fl!("safe-volume-info"), 12.5))
+                .padding([12, 14])
+                .width(Length::Fill)
+                .class(theme::Container::custom(|theme| {
+                    let p = SoundcorePalette::from_theme(theme);
+                    widget::container::Style {
+                        background: Some(Background::Color(p.surface_elevated)),
+                        border: Border {
+                            color: p.divider,
+                            width: 1.0,
+                            radius: 14.0.into(),
+                        },
+                        ..Default::default()
+                    }
+                }))
+                .into(),
+        );
+    }
+
+    let presets: Vec<i32> = [75, 80, 85, 90, 95, 100]
+        .into_iter()
+        .filter(|v| limit_range.contains(v))
+        .collect();
+    let mut limit_pills = widget::row::with_capacity(presets.len()).spacing(8);
+    for val in presets {
+        let selected = val == current_limit;
+        limit_pills = limit_pills.push(
+            widget::button::custom(
+                widget::text::body(format!("{val}dB"))
+                    .size(12)
+                    .align_x(iced::alignment::Horizontal::Center)
+                    .width(Length::Fill),
+            )
+            .class(pill_button_style(selected && limit_enabled, false))
+            .padding([8, 4])
+            .width(Length::Fill)
+            .on_press(DeviceMessage::SetSetting(
+                SettingId::LimitHighVolumeDbLimit,
+                Value::I32(val),
+            )),
+        );
+    }
+
+    right_items.push(
+        soundcore_card(
+            widget::column![
+                widget::row![
+                    widget::column![
+                        widget::text::body(fl!("limit-high-volume")).size(15),
+                        secondary_text(fl!("limit-high-volume-description"), 12.0),
+                    ]
+                    .spacing(4)
+                    .width(Length::Fill),
+                    widget::toggler(limit_enabled).on_toggle(|enabled| {
+                        DeviceMessage::SetSetting(
+                            SettingId::LimitHighVolume,
+                            Value::Bool(enabled),
+                        )
+                    }),
+                ]
+                .spacing(12)
+                .align_y(Alignment::Center),
+                widget::row![
+                    crate::theme::accent_text(format!("{current_limit}dB"), 16.0)
+                        .width(Length::Fill),
+                ],
+                limit_pills,
+            ]
+            .spacing(12),
+        )
+        .into(),
     );
-    col = col.push(meter_card);
 
     if let Some((refresh_select, current_rate)) =
         get_select(settings, SettingId::LimitHighVolumeRefreshRate)
@@ -164,67 +219,44 @@ pub fn view<'a>(
             );
         }
 
-        col = col.push(soundcore_card(
-            widget::column![
-                widget::text::body(fl!("db-refresh-rate")).size(15),
-                pills,
-            ]
-            .spacing(12),
-        ));
-    }
-
-    let presets: Vec<i32> = [75, 80, 85, 90, 95, 100]
-        .into_iter()
-        .filter(|v| limit_range.contains(v))
-        .collect();
-    let mut limit_pills = widget::row::with_capacity(presets.len()).spacing(8);
-    for val in presets {
-        let selected = val == current_limit;
-        limit_pills = limit_pills.push(
-            widget::button::custom(
-                widget::text::body(format!("{val}dB"))
-                    .size(12)
-                    .align_x(iced::alignment::Horizontal::Center)
-                    .width(Length::Fill),
+        right_items.push(
+            soundcore_card(
+                widget::column![
+                    widget::text::body(fl!("db-refresh-rate")).size(15),
+                    pills,
+                ]
+                .spacing(12),
             )
-            .class(pill_button_style(selected && limit_enabled, false))
-            .padding([8, 4])
-            .width(Length::Fill)
-            .on_press(DeviceMessage::SetSetting(
-                SettingId::LimitHighVolumeDbLimit,
-                Value::I32(val),
-            )),
+            .into(),
         );
     }
 
-    col = col.push(soundcore_card(
-        widget::column![
-            widget::row![
-                widget::column![
-                    widget::text::body(fl!("limit-high-volume")).size(15),
-                    secondary_text(fl!("limit-high-volume-description"), 12.0),
-                ]
-                .spacing(4)
+    let body: Element<'a, DeviceMessage> = if content_width >= 780.0 {
+        widget::row![
+            widget::container(meter_card).width(Length::Fill),
+            widget::column::with_children(right_items)
+                .spacing(14)
                 .width(Length::Fill),
-                widget::toggler(limit_enabled).on_toggle(|enabled| {
-                    DeviceMessage::SetSetting(
-                        SettingId::LimitHighVolume,
-                        Value::Bool(enabled),
-                    )
-                }),
-            ]
-            .spacing(12)
-            .align_y(Alignment::Center),
-            widget::row![
-                crate::theme::accent_text(format!("{current_limit}dB"), 16.0)
-                    .width(Length::Fill),
-            ],
-            limit_pills,
         ]
-        .spacing(12),
-    ));
+        .spacing(16)
+        .align_y(Alignment::Start)
+        .width(Length::Fill)
+        .into()
+    } else {
+        let mut col = widget::column::with_capacity(right_items.len() + 1)
+            .push(meter_card)
+            .spacing(14);
+        for item in right_items {
+            col = col.push(item);
+        }
+        col.width(Length::Fill).into()
+    };
 
-    centered_page(col.padding([8, 0]))
+    desktop_page(
+        widget::column![header, body]
+            .spacing(14)
+            .padding([4, 0]),
+    )
 }
 
 trait PaletteStaticExt {

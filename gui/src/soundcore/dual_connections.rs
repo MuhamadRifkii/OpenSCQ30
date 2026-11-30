@@ -13,10 +13,9 @@ use crate::{
     soundcore::{
         SoundcoreMessage,
         helpers::{get_multi_select_with_remove, get_toggle, has_setting},
-        sound_effects::subpage_header,
     },
     theme::{
-        SOUNDCORE_CORAL, SoundcorePalette, accent_cta_button_style, accent_text, centered_page,
+        SOUNDCORE_CORAL, SoundcorePalette, accent_cta_button_style, accent_text, desktop_page,
         secondary_text, soundcore_card, soundcore_divider, soundcore_grouped_card,
         transparent_row_button_style,
     },
@@ -26,12 +25,12 @@ pub fn view<'a>(
     settings: &'a HashMap<SettingId, SettingUiState>,
     manage_history: bool,
     pairing_notice: bool,
+    content_width: f32,
 ) -> Element<'a, DeviceMessage> {
-    let mut col = widget::column::with_capacity(7).spacing(14);
-    col = col.push(subpage_header(fl!("dual-connections")));
+    let header = widget::text::title2(fl!("dual-connections")).font(cosmic::font::bold());
 
     let dual_enabled = get_toggle(settings, SettingId::DualConnections).unwrap_or(false);
-    col = col.push(soundcore_card(
+    let main_toggle_card: Element<'a, DeviceMessage> = soundcore_card(
         widget::column![
             widget::row![
                 widget::text::title4(fl!("dual-connections"))
@@ -49,7 +48,11 @@ pub fn view<'a>(
             secondary_text(fl!("dual-connections-description"), 13.0),
         ]
         .spacing(8),
-    ));
+    )
+    .into();
+
+    let mut left_col_items: Vec<Element<'a, DeviceMessage>> = vec![main_toggle_card];
+    let mut right_col_items: Vec<Element<'a, DeviceMessage>> = Vec::new();
 
     if let Some((select, active_macs)) =
         get_multi_select_with_remove(settings, SettingId::DualConnectionsDevices)
@@ -71,11 +74,10 @@ pub fn view<'a>(
         }
 
         if !current_devices.is_empty() {
-            col = col.push(
-                widget::container(secondary_text(fl!("current-connected-devices"), 13.0))
-                    .padding([4, 4]),
+            let mut cur_col = widget::column::with_capacity(current_devices.len() * 2 + 1).push(
+                widget::container(secondary_text(fl!("current-connected-devices"), 12.5))
+                    .padding([12, 16, 4, 16]),
             );
-            let mut cur_col = widget::column::with_capacity(current_devices.len() * 2);
             for (idx, (mac, name)) in current_devices.iter().enumerate() {
                 if idx > 0 {
                     cur_col = cur_col.push(soundcore_divider());
@@ -91,7 +93,7 @@ pub fn view<'a>(
                         widget::row![
                             icons::tinted_accent(icons::graphic_eq(), 18),
                             widget::text::body(name.clone())
-                                .size(15)
+                                .size(14.5)
                                 .width(Length::Fill),
                             widget::toggler(true).on_toggle(move |_| {
                                 DeviceMessage::SetSetting(
@@ -107,7 +109,7 @@ pub fn view<'a>(
                     .padding([12, 16]),
                 );
             }
-            col = col.push(soundcore_grouped_card(cur_col));
+            left_col_items.push(soundcore_grouped_card(cur_col).into());
         }
 
         if !history_devices.is_empty() {
@@ -116,21 +118,22 @@ pub fn view<'a>(
             } else {
                 fl!("manage")
             };
-            col = col.push(
+            let hist_header = widget::container(
                 widget::row![
-                    secondary_text(fl!("history"), 13.0).width(Length::Fill),
-                    widget::button::custom(accent_text(manage_label, 13.0))
+                    secondary_text(fl!("history"), 12.5).width(Length::Fill),
+                    widget::button::custom(accent_text(manage_label, 12.5))
                         .class(transparent_row_button_style(10.0))
                         .padding([4, 8])
                         .on_press(DeviceMessage::Soundcore(
                             SoundcoreMessage::ToggleManageDualHistory,
                         )),
                 ]
-                .align_y(Alignment::Center)
-                .padding([4, 4]),
-            );
+                .align_y(Alignment::Center),
+            )
+            .padding([10, 16, 4, 16]);
 
-            let mut hist_col = widget::column::with_capacity(history_devices.len() * 2);
+            let mut hist_col = widget::column::with_capacity(history_devices.len() * 2 + 1)
+                .push(hist_header);
             for (idx, (mac, name)) in history_devices.iter().enumerate() {
                 if idx > 0 {
                     hist_col = hist_col.push(soundcore_divider());
@@ -142,12 +145,12 @@ pub fn view<'a>(
 
                 let trailing: Element<'a, DeviceMessage> = if manage_history {
                     widget::button::custom(
-                        widget::text::body(fl!("remove"))
-                            .size(13)
-                            .class(theme::Text::Custom(|_| cosmic::iced::widget::text::Style {
+                        widget::text::body(fl!("remove")).size(13).class(theme::Text::Custom(
+                            |_| cosmic::iced::widget::text::Style {
                                 color: Some(SOUNDCORE_CORAL),
                                 ..Default::default()
-                            })),
+                            },
+                        )),
                     )
                     .class(transparent_row_button_style(10.0))
                     .padding([6, 10])
@@ -170,7 +173,7 @@ pub fn view<'a>(
                     widget::container(
                         widget::row![
                             widget::text::body(name.clone())
-                                .size(15)
+                                .size(14.5)
                                 .width(Length::Fill),
                             trailing,
                         ]
@@ -181,12 +184,12 @@ pub fn view<'a>(
                     .padding([12, 16]),
                 );
             }
-            col = col.push(soundcore_grouped_card(hist_col));
+            right_col_items.push(soundcore_grouped_card(hist_col).into());
         }
     }
 
     if pairing_notice {
-        col = col.push(
+        right_col_items.push(
             widget::container(
                 widget::row![
                     icons::tinted_accent(icons::bluetooth(), 18),
@@ -209,30 +212,63 @@ pub fn view<'a>(
                     text_color: Some(p.text_primary),
                     ..Default::default()
                 }
-            })),
+            }))
+            .into(),
         );
     }
 
     if has_setting(settings, SettingId::DualConnectionsConnectNewDevice) {
-        col = col.push(
+        right_col_items.push(
             widget::button::custom(
-                widget::row![
-                    icons::tinted_on_accent(icons::bluetooth(), 18),
-                    widget::text::body(fl!("connect-new-device"))
-                        .size(15)
-                        .font(cosmic::font::semibold()),
-                ]
-                .spacing(8)
-                .align_y(Alignment::Center),
+                widget::container(
+                    widget::row![
+                        icons::tinted_on_accent(icons::bluetooth(), 18),
+                        widget::text::body(fl!("connect-new-device"))
+                            .size(14.5)
+                            .font(cosmic::font::semibold()),
+                    ]
+                    .spacing(8)
+                    .align_y(Alignment::Center),
+                )
+                .center_x(Length::Fill),
             )
             .class(accent_cta_button_style())
             .padding([13, 20])
             .width(Length::Fill)
             .on_press(DeviceMessage::Soundcore(
                 SoundcoreMessage::RequestConnectNewDevice,
-            )),
+            ))
+            .into(),
         );
     }
 
-    centered_page(col.padding([8, 0]))
+    let body: Element<'a, DeviceMessage> = if content_width >= 780.0 && !right_col_items.is_empty()
+    {
+        widget::row![
+            widget::column::with_children(left_col_items)
+                .spacing(14)
+                .width(Length::Fill),
+            widget::column::with_children(right_col_items)
+                .spacing(14)
+                .width(Length::Fill),
+        ]
+        .spacing(16)
+        .align_y(Alignment::Start)
+        .width(Length::Fill)
+        .into()
+    } else {
+        let mut all = Vec::with_capacity(left_col_items.len() + right_col_items.len());
+        all.extend(left_col_items);
+        all.extend(right_col_items);
+        widget::column::with_children(all)
+            .spacing(14)
+            .width(Length::Fill)
+            .into()
+    };
+
+    desktop_page(
+        widget::column![header, body]
+            .spacing(14)
+            .padding([4, 0]),
+    )
 }

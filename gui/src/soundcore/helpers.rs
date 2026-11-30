@@ -192,6 +192,35 @@ pub fn has_setting(settings: &HashMap<SettingId, SettingUiState>, id: SettingId)
     settings.contains_key(&id)
 }
 
+pub fn has_sound_effects(settings: &HashMap<SettingId, SettingUiState>) -> bool {
+    has_setting(settings, SettingId::PresetEqualizerProfile)
+        || has_setting(settings, SettingId::VolumeAdjustments)
+        || has_setting(settings, SettingId::CustomEqualizerProfile)
+        || has_setting(settings, SettingId::SpatialAudio)
+        || has_setting(settings, SettingId::SurroundSound)
+}
+
+pub fn has_any_control(settings: &HashMap<SettingId, SettingUiState>) -> bool {
+    [
+        SettingId::LeftSinglePress,
+        SettingId::RightSinglePress,
+        SettingId::LeftDoublePress,
+        SettingId::RightDoublePress,
+        SettingId::LeftTriplePress,
+        SettingId::RightTriplePress,
+        SettingId::LeftLongPress,
+        SettingId::RightLongPress,
+        SettingId::SinglePress,
+        SettingId::DoublePress,
+        SettingId::MfbLongPress,
+        SettingId::NormalModeInCycle,
+        SettingId::TransparencyModeInCycle,
+        SettingId::NoiseCancelingModeInCycle,
+    ]
+    .iter()
+    .any(|id| has_setting(settings, *id))
+}
+
 pub fn parse_battery_pct(raw: &str) -> Option<u8> {
     let trimmed = raw
         .trim()

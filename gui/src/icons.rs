@@ -335,3 +335,63 @@ pub fn refresh() -> Handle {
         .as_bytes(),
     )
 }
+
+pub fn dashboard() -> Handle {
+    svg_handle(
+        concat!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#ffffff">"##,
+            r##"<path d="M3,13h8V3H3v10zm0,8h8v-6H3v6zm10,0h8V11h-8v10zm0,-18v6h8V3h-8z"/></svg>"##,
+        )
+        .as_bytes(),
+    )
+}
+
+pub fn shield() -> Handle {
+    svg_handle(
+        concat!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#ffffff">"##,
+            r##"<path d="M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4zm0,10.99h7c-0.53,4.12 -3.28,7.79 -7,8.94V12H5V6.3l7,-3.11v8.8z"/></svg>"##,
+        )
+        .as_bytes(),
+    )
+}
+
+pub fn swap_horiz() -> Handle {
+    svg_handle(
+        concat!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#ffffff">"##,
+            r##"<path d="M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"/></svg>"##,
+        )
+        .as_bytes(),
+    )
+}
+
+pub fn tune() -> Handle {
+    svg_handle(
+        concat!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#ffffff">"##,
+            r##"<path d="M3,17v2h6v-2H3zM3,5v2h10V5H3zm10,16v-2h8v-2h-8v-2h-2v6h2zM7,9v2H3v2h4v2h2V9H7zm14,4v-2H11v2h10zm-6,-4h2V7h4V5h-4V3h-2v6z"/></svg>"##,
+        )
+        .as_bytes(),
+    )
+}
+
+pub fn headphones() -> Handle {
+    svg_handle(
+        concat!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#ffffff">"##,
+            r##"<path d="M12,3a9,9 0 0,0 -9,9v7c0,1.1 0.9,2 2,2h4v-8H5v-1c0,-3.87 3.13,-7 7,-7s7,3.13 7,7v1h-4v8h4c1.1,0 2,-0.9 2,-2v-7a9,9 0 0,0 -9,-9z"/></svg>"##,
+        )
+        .as_bytes(),
+    )
+}
+
+pub fn speaker_device() -> Handle {
+    svg_handle(
+        concat!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#ffffff">"##,
+            r##"<path d="M17,2H7C5.9,2 5,2.9 5,4v16c0,1.1 0.9,1.99 2,1.99L17,22c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zm-5,2c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2zm0,16c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5zm0,-8c-1.66,0 -3,1.34 -3,3s1.34,3 3,3 3,-1.34 3,-3 -1.34,-3 -3,-3z"/></svg>"##,
+        )
+        .as_bytes(),
+    )
+}

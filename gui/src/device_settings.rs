@@ -1,6 +1,6 @@
 pub(crate) mod controls;
 mod legacy_migration;
-mod quick_presets;
+pub(crate) mod quick_presets;
 
 use std::{
     borrow::Cow,
@@ -57,6 +57,7 @@ pub enum Message {
     SetImportString(SettingId, String),
     AskConfirmImportString(SettingId, String),
     ConfirmImportString,
+    SwitchDevice,
     Disconnect,
     SetTimeTwelveHour(SettingId, String),
     SetTimeMinute(SettingId, String),
@@ -80,8 +81,10 @@ impl From<throttle::Message> for Message {
 pub enum Action {
     Task(Task<Message>),
     Warning(String),
+    CopyToClipboard(String),
     FocusTextInput(widget::Id),
     None,
+    SwitchDevice,
     Disconnect,
 }
 
@@ -628,19 +631,13 @@ impl DeviceSettingsModel {
 
     pub fn view(&self) -> Element<'_, Message> {
         if self.is_soundcore_ui_active() && !self.soundcore.is_classic_view() {
-            if self.soundcore.route == SoundcoreRoute::QuickPresets {
-                return crate::theme::centered_page(
-                    widget::column![
-                        crate::soundcore::sound_effects::subpage_header(fl!("quick-presets")),
-                        self.quick_presets_model.view().map(Into::into),
-                    ]
-                    .spacing(12)
-                    .padding([8, 0]),
-                );
-            }
-            return self
-                .soundcore
-                .view(&self.device_name, &self.settings, true);
+            return self.soundcore.view(
+                self.device.model(),
+                &self.device_name,
+                &self.settings,
+                &self.quick_presets_model,
+                true,
+            );
         }
 
         let content: Element<'_, Message> =
@@ -854,10 +851,12 @@ impl DeviceSettingsModel {
     }
 
     pub fn context_drawer(&self) -> Option<ContextDrawer<'_, Message>> {
-        if matches!(
+        let on_quick_presets = matches!(
             self.nav_model.active_data(),
             Some(CustomCategory::QuickPresets)
-        ) {
+        ) || (self.is_soundcore_ui_active()
+            && self.soundcore.route == SoundcoreRoute::QuickPresets);
+        if on_quick_presets {
             self.quick_presets_model
                 .context_drawer()
                 .map(|context_drawer| context_drawer.map(Into::into))
@@ -868,12 +867,24 @@ impl DeviceSettingsModel {
 
     pub fn update(&mut self, message: Message) -> Action {
         match message {
-            Message::QuickPresets(inner) => match self.quick_presets_model.update(inner) {
-                quick_presets::Action::Warning(text) => Action::Warning(text),
-                quick_presets::Action::None => Action::None,
-                quick_presets::Action::Task(task) => Action::Task(task.map(Into::into)),
-                quick_presets::Action::FocusTextInput(id) => Action::FocusTextInput(id),
-            },
+            Message::QuickPresets(inner) => {
+                let is_activate = matches!(inner, quick_presets::Message::ActivateQuickPreset(_));
+                match self.quick_presets_model.update(inner) {
+                    quick_presets::Action::Warning(text) => Action::Warning(text),
+                    quick_presets::Action::None => Action::None,
+                    quick_presets::Action::Task(task) => {
+                        if is_activate {
+                            Action::Task(Task::batch([
+                                task.map(Into::into),
+                                Task::done(Message::RefreshSettings),
+                            ]))
+                        } else {
+                            Action::Task(task.map(Into::into))
+                        }
+                    }
+                    quick_presets::Action::FocusTextInput(id) => Action::FocusTextInput(id),
+                }
+            }
             Message::Soundcore(inner) => {
                 let outcome = self.soundcore.update(inner, &self.settings);
                 self.apply_setting_values(outcome.settings_to_apply)
@@ -1109,7 +1120,7 @@ impl DeviceSettingsModel {
                     )
                 }
             },
-            Message::CopyToClipboard(text) => Action::Task(cosmic::iced::clipboard::write(text)),
+            Message::CopyToClipboard(text) => Action::CopyToClipboard(text),
             Message::SetImportString(setting_id, new_text) => {
                 if let Some(setting) = self.settings.get_mut(&setting_id)
                     && let SettingVariantUiState::ImportString { text, .. } =
@@ -1151,6 +1162,7 @@ impl DeviceSettingsModel {
                 throttle::Action::Error(err) => Action::Task(Task::done(handle_soft_error!()(err))),
                 throttle::Action::None => Action::None,
             },
+            Message::SwitchDevice => Action::SwitchDevice,
             Message::Disconnect => {
                 let _ = self.soundcore.on_disconnect_cleanup();
                 Action::Disconnect
@@ -1237,8 +1249,19 @@ impl DeviceSettingsModel {
             KeyBindAction::CloseDialog => {
                 self.dialog = None;
                 self.soundcore.dialog = None;
+                self.soundcore.picking_gesture = None;
                 self.quick_presets_model.close_dialog();
                 Action::None
+            }
+            KeyBindAction::SelectTab(idx) => {
+                if self.is_soundcore_ui_active() && !self.soundcore.is_classic_view() {
+                    let outcome = self
+                        .soundcore
+                        .update(SoundcoreMessage::SelectTabIndex(idx), &self.settings);
+                    self.apply_setting_values(outcome.settings_to_apply)
+                } else {
+                    Action::None
+                }
             }
         }
     }
@@ -1259,6 +1282,7 @@ where
 #[derive(Clone, Copy)]
 enum KeyBindAction {
     CloseDialog,
+    SelectTab(usize),
 }
 
 fn key_binds() -> HashMap<KeyBind, KeyBindAction> {
@@ -1271,6 +1295,15 @@ fn key_binds() -> HashMap<KeyBind, KeyBindAction> {
         },
         KeyBindAction::CloseDialog,
     );
+    for (idx, ch) in ["1", "2", "3", "4", "5", "6", "7"].into_iter().enumerate() {
+        key_binds.insert(
+            KeyBind {
+                modifiers: vec![widget::menu::key_bind::Modifier::Ctrl],
+                key: keyboard::Key::Character(ch.into()),
+            },
+            KeyBindAction::SelectTab(idx),
+        );
+    }
 
     key_binds
 }

@@ -51,6 +51,10 @@ pub struct QuickPresetsModel {
 }
 
 impl QuickPresetsModel {
+    pub fn presets(&self) -> &[QuickPreset] {
+        self.quick_presets.as_deref().unwrap_or(&[])
+    }
+
     pub fn new(
         device: DebugOpenSCQ30Device,
         quick_presets_handler: QuickPresetsHandler,
@@ -68,27 +72,103 @@ impl QuickPresetsModel {
 
     pub fn view(&self) -> Element<'_, Message> {
         if let Some(quick_presets) = &self.quick_presets {
-            widget::column![
-                widget::button::standard(fl!("create-quick-preset"))
-                    .on_press(Message::ShowCreateQuickPresetDialog),
-                widget::column(quick_presets.iter().enumerate().map(|(i, preset)| {
-                    widget::row![
-                        widget::text(&preset.name).width(Length::Fill),
-                        widget::button::standard(fl!("activate"))
-                            .on_press(Message::ActivateQuickPreset(i)),
-                        widget::button::standard(fl!("edit")).on_press(Message::EditQuickPreset(i)),
-                        widget::button::destructive(fl!("delete"))
-                            .on_press(Message::ShowDeleteQuickPresetDialog(i)),
+            let create_btn = widget::button::custom(
+                widget::row![
+                    crate::icons::tinted_on_accent(crate::icons::add(), 16),
+                    widget::text::body(fl!("create-quick-preset"))
+                        .size(13.5)
+                        .font(cosmic::font::semibold()),
+                ]
+                .spacing(6)
+                .align_y(alignment::Vertical::Center),
+            )
+            .class(crate::theme::accent_cta_button_style())
+            .padding([9, 16])
+            .on_press(Message::ShowCreateQuickPresetDialog);
+
+            if quick_presets.is_empty() {
+                return crate::theme::soundcore_card(
+                    widget::column![
+                        crate::icons::tinted_accent(crate::icons::bolt(), 28),
+                        widget::text::title4(fl!("no-quick-presets"))
+                            .font(cosmic::font::semibold()),
+                        crate::theme::secondary_text(fl!("no-quick-presets-hint"), 12.5),
+                        create_btn,
                     ]
-                    .padding(10)
-                    .align_y(alignment::Vertical::Center)
+                    .spacing(10)
+                    .align_x(alignment::Horizontal::Center)
+                    .padding([16, 12])
+                    .width(Length::Fill),
+                )
+                .into();
+            }
+
+            let cards: Vec<Element<'_, Message>> = quick_presets
+                .iter()
+                .enumerate()
+                .map(|(i, preset)| {
+                    let enabled_count = preset.fields.iter().filter(|f| f.is_enabled).count();
+                    let info_col = widget::column![
+                        widget::text::title4(&preset.name).font(cosmic::font::semibold()),
+                        crate::theme::secondary_text(
+                            format!("{} / {}", enabled_count, preset.fields.len()),
+                            12.0,
+                        ),
+                    ]
+                    .spacing(2)
+                    .width(Length::Fill);
+
+                    let actions = widget::row![
+                        widget::button::custom(
+                            widget::text::body(fl!("activate"))
+                                .size(12.5)
+                                .font(cosmic::font::semibold()),
+                        )
+                        .class(crate::theme::pill_button_style(true, false))
+                        .padding([7, 14])
+                        .on_press(Message::ActivateQuickPreset(i)),
+                        widget::button::custom(widget::text::body(fl!("edit")).size(12.5))
+                            .class(crate::theme::pill_button_style(false, false))
+                            .padding([7, 12])
+                            .on_press(Message::EditQuickPreset(i)),
+                        widget::tooltip(
+                            widget::button::custom(crate::icons::tinted_secondary(
+                                crate::icons::close(),
+                                15,
+                            ))
+                            .class(crate::theme::transparent_row_button_style(10.0))
+                            .padding([7, 8])
+                            .on_press(Message::ShowDeleteQuickPresetDialog(i)),
+                            widget::text::caption(fl!("delete")),
+                            widget::tooltip::Position::Top,
+                        ),
+                    ]
+                    .spacing(8)
+                    .align_y(alignment::Vertical::Center);
+
+                    crate::theme::soundcore_card(
+                        widget::row![info_col, actions]
+                            .spacing(12)
+                            .align_y(alignment::Vertical::Center)
+                            .width(Length::Fill),
+                    )
                     .into()
-                })),
+                })
+                .collect();
+
+            widget::column![
+                widget::row![widget::space().width(Length::Fill), create_btn]
+                    .align_y(alignment::Vertical::Center),
+                widget::column::with_children(cards).spacing(10),
             ]
+            .spacing(12)
             .width(Length::Fill)
             .into()
         } else {
-            widget::text(fl!("loading-item", item = fl!("quick-presets"))).into()
+            crate::theme::soundcore_card(
+                widget::text(fl!("loading-item", item = fl!("quick-presets"))),
+            )
+            .into()
         }
     }
 

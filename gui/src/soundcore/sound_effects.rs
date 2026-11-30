@@ -11,40 +11,67 @@ use crate::{
     device_settings::{Message as DeviceMessage, SettingUiState},
     fl, icons,
     soundcore::{
-        SoundcoreMessage, SoundcoreRoute,
-        helpers::{
-            get_modifiable_select, get_preset_eq, get_select, get_toggle, has_setting,
-            localized_select_value,
-        },
+        SoundcoreMessage, custom_eq,
+        helpers::{get_preset_eq, get_select, get_toggle, has_setting},
     },
     theme::{
-        SoundcorePalette, centered_page, pill_button_style, radio_indicator, secondary_text,
-        soundcore_card, transparent_row_button_style,
+        SoundcorePalette, desktop_page, pill_button_style, soundcore_card,
+        transparent_row_button_style,
     },
 };
 
 pub fn view<'a>(
     settings: &'a HashMap<SettingId, SettingUiState>,
     preset_expanded: bool,
+    eq_import_export_open: bool,
+    content_width: f32,
 ) -> Element<'a, DeviceMessage> {
-    let mut col = widget::column::with_capacity(4).spacing(14);
-    col = col.push(subpage_header(fl!("sound-effects")));
+    let mut top = widget::column::with_capacity(3).spacing(14);
+    top = top.push(widget::text::title2(fl!("sound-and-eq")).font(cosmic::font::bold()));
 
     if let Some(spatial) = spatial_audio_card(settings) {
-        col = col.push(spatial);
+        top = top.push(spatial);
     }
 
+    let mut left_items: Vec<Element<'a, DeviceMessage>> = Vec::new();
     if let Some(default_eq) = default_presets_card(settings, preset_expanded) {
-        col = col.push(default_eq);
+        left_items.push(default_eq);
     }
-
-    if has_setting(settings, SettingId::VolumeAdjustments)
-        || has_setting(settings, SettingId::CustomEqualizerProfile)
+    if let Some(custom_profiles) =
+        custom_eq::custom_profiles_card(settings, eq_import_export_open)
     {
-        col = col.push(custom_eq_card(settings));
+        left_items.push(custom_profiles);
     }
 
-    centered_page(col.padding([8, 0]))
+    let has_eq_studio = has_setting(settings, SettingId::VolumeAdjustments)
+        || has_setting(settings, SettingId::PresetEqualizerProfile);
+
+    let main_section: Element<'a, DeviceMessage> = if content_width >= 820.0
+        && !left_items.is_empty()
+        && has_eq_studio
+    {
+        widget::row![
+            widget::column::with_children(left_items)
+                .spacing(14)
+                .width(Length::Fixed(332.0)),
+            widget::container(custom_eq::studio_panel(settings, eq_import_export_open))
+                .width(Length::Fill),
+        ]
+        .spacing(16)
+        .align_y(Alignment::Start)
+        .width(Length::Fill)
+        .into()
+    } else {
+        let mut stack = widget::column::with_children(left_items).spacing(14);
+        if has_eq_studio {
+            stack = stack.push(custom_eq::studio_panel(settings, eq_import_export_open));
+        }
+        stack.width(Length::Fill).into()
+    };
+
+    top = top.push(main_section);
+
+    desktop_page(top.padding([4, 0]))
 }
 
 pub fn subpage_header<'a>(title: String) -> Element<'a, DeviceMessage> {
@@ -167,18 +194,10 @@ fn default_presets_card<'a>(
     settings: &'a HashMap<SettingId, SettingUiState>,
     preset_expanded: bool,
 ) -> Option<Element<'a, DeviceMessage>> {
-    let (eq_spec, select, presets, current_selected) =
+    let (_eq_spec, select, _presets, current_selected) =
         get_preset_eq(settings, SettingId::PresetEqualizerProfile)?;
 
-    let preview_values = current_selected
-        .and_then(|sel| select.options.iter().position(|opt| opt == sel))
-        .and_then(|idx| presets.get(idx))
-        .cloned()
-        .unwrap_or_else(|| {
-            crate::soundcore::helpers::active_eq_values(settings).1
-        });
-
-    let mut header = widget::column::with_capacity(4)
+    let mut header = widget::column::with_capacity(3)
         .push(
             widget::row![
                 icons::tinted_primary(icons::graphic_eq(), 20),
@@ -188,17 +207,11 @@ fn default_presets_card<'a>(
             .spacing(10)
             .align_y(Alignment::Center),
         )
-        .push(eq_curve_canvas(
-            preview_values,
-            eq_spec.min,
-            eq_spec.max,
-            116.0,
-        ))
-        .spacing(14);
+        .spacing(12);
 
     let total = select.options.len();
-    let max_compact = if !preset_expanded && total > 6 {
-        5
+    let max_compact = if !preset_expanded && total > 8 {
+        7
     } else {
         total
     };
@@ -210,13 +223,13 @@ fn default_presets_card<'a>(
     }
 
     let mut items: Vec<GridItem> = (0..max_compact).map(GridItem::Preset).collect();
-    if total > 6 {
+    if total > 8 {
         items.push(GridItem::MoreToggle);
     }
 
-    let mut grid = widget::column::with_capacity(items.len().div_ceil(2)).spacing(10);
+    let mut grid = widget::column::with_capacity(items.len().div_ceil(2)).spacing(8);
     for chunk in items.chunks(2) {
-        let mut row = widget::row::with_capacity(2).spacing(10);
+        let mut row = widget::row::with_capacity(2).spacing(8);
         for item in chunk {
             let btn: Element<'a, DeviceMessage> = match item {
                 GridItem::Preset(idx) => {
@@ -229,12 +242,12 @@ fn default_presets_card<'a>(
                     let is_selected = current_selected.is_some_and(|sel| sel == opt);
                     widget::button::custom(
                         widget::text::body(label)
-                            .size(13)
+                            .size(12.5)
                             .align_x(iced::alignment::Horizontal::Center)
                             .width(Length::Fill),
                     )
                     .class(pill_button_style(is_selected, true))
-                    .padding([11, 12])
+                    .padding([10, 10])
                     .width(Length::Fill)
                     .on_press(DeviceMessage::SetSetting(
                         SettingId::PresetEqualizerProfile,
@@ -250,12 +263,12 @@ fn default_presets_card<'a>(
                     };
                     widget::button::custom(
                         widget::text::body(label)
-                            .size(13)
+                            .size(12.5)
                             .align_x(iced::alignment::Horizontal::Center)
                             .width(Length::Fill),
                     )
                     .class(pill_button_style(false, false))
-                    .padding([11, 12])
+                    .padding([10, 10])
                     .width(Length::Fill)
                     .on_press(DeviceMessage::Soundcore(
                         SoundcoreMessage::TogglePresetMore,
@@ -273,54 +286,6 @@ fn default_presets_card<'a>(
 
     header = header.push(grid);
     Some(soundcore_card(header).into())
-}
-
-fn custom_eq_card<'a>(settings: &'a HashMap<SettingId, SettingUiState>) -> Element<'a, DeviceMessage> {
-    let is_custom_active = get_preset_eq(settings, SettingId::PresetEqualizerProfile)
-        .is_none_or(|(_, _, _, selected)| selected.is_none());
-
-    let subtitle = get_modifiable_select(settings, SettingId::CustomEqualizerProfile)
-        .and_then(|(sel, val)| localized_select_value(sel, val).or_else(|| val.map(|v| v.as_ref())))
-        .unwrap_or("Custom")
-        .to_string();
-
-    let open_editor_btn = widget::button::custom(
-        widget::row![
-            icons::tinted_primary(icons::equalizer(), 22),
-            widget::column![
-                widget::row![
-                    widget::text::title4(fl!("custom-eq")).font(cosmic::font::semibold()),
-                    icons::chevron_right_tinted(16),
-                ]
-                .spacing(4)
-                .align_y(Alignment::Center),
-                secondary_text(subtitle, 12.0),
-            ]
-            .spacing(2)
-            .width(Length::Fill),
-        ]
-        .spacing(12)
-        .align_y(Alignment::Center),
-    )
-    .class(transparent_row_button_style(12.0))
-    .padding([8, 10])
-    .width(Length::Fill)
-    .on_press(DeviceMessage::Soundcore(SoundcoreMessage::Navigate(
-        SoundcoreRoute::CustomEqualizer,
-    )));
-
-    let radio_btn = widget::button::custom(radio_indicator(is_custom_active))
-        .class(transparent_row_button_style(18.0))
-        .padding([10, 10])
-        .on_press(DeviceMessage::Soundcore(SoundcoreMessage::ActivateCustomEq));
-
-    soundcore_card(
-        widget::row![open_editor_btn, radio_btn]
-            .spacing(8)
-            .align_y(Alignment::Center)
-            .width(Length::Fill),
-    )
-    .into()
 }
 
 pub fn eq_curve_canvas<'a, M: 'a>(
@@ -356,7 +321,7 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for EqualizerCurveCa
         let mut frame = widget::canvas::Frame::new(renderer, bounds.size());
         let w = bounds.width;
         let h = bounds.height;
-        let pad_x = 12.0;
+        let pad_x = 14.0;
         let pad_y = 14.0;
         let chart_w = (w - pad_x * 2.0).max(1.0);
         let chart_h = (h - pad_y * 2.0).max(1.0);
@@ -366,14 +331,27 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for EqualizerCurveCa
             ..p.text_primary
         };
 
-        // Vertical grid lines
-        for i in 0..=4 {
-            let x = pad_x + chart_w * (i as f32 / 4.0);
+        // Horizontal reference lines (top, mid, bottom)
+        for step in [0.0, 0.25, 0.75, 1.0] {
+            let y = pad_y + chart_h * step;
             frame.stroke(
-                &widget::canvas::Path::line(
-                    Point::new(x, pad_y),
-                    Point::new(x, pad_y + chart_h),
-                ),
+                &widget::canvas::Path::line(Point::new(pad_x, y), Point::new(pad_x + chart_w, y)),
+                widget::canvas::Stroke::default()
+                    .with_color(grid_color)
+                    .with_width(1.0),
+            );
+        }
+
+        // Vertical grid lines aligned with bands when possible
+        let v_divisions = if self.bands.len() >= 2 {
+            self.bands.len() - 1
+        } else {
+            4
+        };
+        for i in 0..=v_divisions {
+            let x = pad_x + chart_w * (i as f32 / v_divisions as f32);
+            frame.stroke(
+                &widget::canvas::Path::line(Point::new(x, pad_y), Point::new(x, pad_y + chart_h)),
                 widget::canvas::Stroke::default()
                     .with_color(grid_color)
                     .with_width(1.0),
@@ -391,8 +369,11 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for EqualizerCurveCa
                 Point::new(pad_x + chart_w, zero_y),
             ),
             widget::canvas::Stroke::default()
-                .with_color(Color { a: 0.16, ..p.text_secondary })
-                .with_width(1.0),
+                .with_color(Color {
+                    a: 0.24,
+                    ..p.text_secondary
+                })
+                .with_width(1.2),
         );
 
         let points: Vec<Point> = if self.bands.is_empty() {
@@ -437,7 +418,7 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for EqualizerCurveCa
             Point::new(0.0, pad_y),
             Point::new(0.0, pad_y + chart_h),
         )
-        .add_stop(0.0, Color { a: 0.24, ..p.accent })
+        .add_stop(0.0, Color { a: 0.28, ..p.accent })
         .add_stop(1.0, Color { a: 0.0, ..p.accent });
         frame.fill(
             &area_path,
@@ -467,6 +448,22 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for EqualizerCurveCa
         stroke.line_cap = widget::canvas::LineCap::Round;
         stroke.line_join = widget::canvas::LineJoin::Round;
         frame.stroke(&stroke_path, stroke);
+
+        // Anchor dots for band points
+        if self.bands.len() >= 2 {
+            for pt in &points {
+                frame.fill(
+                    &widget::canvas::Path::circle(*pt, 4.0),
+                    p.surface_card,
+                );
+                frame.stroke(
+                    &widget::canvas::Path::circle(*pt, 4.0),
+                    widget::canvas::Stroke::default()
+                        .with_color(p.accent)
+                        .with_width(1.6),
+                );
+            }
+        }
 
         vec![frame.into_geometry()]
     }

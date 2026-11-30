@@ -64,10 +64,31 @@ fn main() -> anyhow::Result<()> {
     i18n::init(&requested_languages);
     openscq30_lib::i18n::init(&requested_languages);
 
-    let cosmic_settings = match config.get().theme {
-        config::AppTheme::System => cosmic::app::Settings::default(),
-        custom => cosmic::app::Settings::default()
-            .theme(theme::resolve_cosmic_theme(custom, None)),
+    let initial_width = config
+        .get()
+        .window_width
+        .map_or(1140.0, |w| (w.clamp(680, 3840)) as f32);
+    let initial_height = config
+        .get()
+        .window_height
+        .map_or(760.0, |h| (h.clamp(520, 2160)) as f32);
+
+    let mut cosmic_settings = cosmic::app::Settings::default()
+        .size(cosmic::iced::Size::new(initial_width, initial_height))
+        .size_limits(
+            cosmic::iced::Limits::NONE
+                .min_width(680.0)
+                .min_height(520.0),
+        );
+    #[cfg(not(target_os = "linux"))]
+    {
+        cosmic_settings = cosmic_settings
+            .client_decorations(false)
+            .transparent(false);
+    }
+    cosmic_settings = match config.get().theme {
+        config::AppTheme::System => cosmic_settings,
+        custom => cosmic_settings.theme(theme::resolve_cosmic_theme(custom, None)),
     };
     cosmic::app::run::<app::AppModel>(cosmic_settings, app::AppFlags { config, config_dir })?;
 

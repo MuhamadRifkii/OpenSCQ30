@@ -45,6 +45,8 @@ pub struct AppModel {
     available_languages: Vec<Option<LanguageIdentifier>>,
     theme_names: Vec<String>,
     key_binds: HashMap<KeyBind, KeyBindAction>,
+    toasts: widget::toaster::Toasts<Message>,
+    pending_window_size: Option<(u32, u32)>,
 }
 
 struct ActiveDevice {
@@ -87,6 +89,8 @@ pub enum Message {
     ActivateDeviceSelectionScreen,
     Warning(String),
     CloseWarning,
+    CloseToast(widget::toaster::ToastId),
+    SaveWindowSize,
     ToggleAbout,
     OpenUrl(String),
     CloseContextDrawer,
@@ -170,7 +174,17 @@ impl Application for AppModel {
         &mut self.core
     }
 
-    fn init(core: Core, flags: Self::Flags) -> (Self, cosmic::app::Task<Self::Message>) {
+    #[allow(unused_mut)]
+    fn init(mut core: Core, flags: Self::Flags) -> (Self, cosmic::app::Task<Self::Message>) {
+        #[cfg(not(target_os = "linux"))]
+        {
+            core.window.show_close = false;
+            core.window.show_maximize = false;
+            core.window.show_minimize = false;
+            core.window.sharp_corners = true;
+            core.window.border_padding = Some(0);
+        }
+
         let about = widget::about::About::default()
             .name(fl!("openscq30"))
             .icon(crate::icons::openscq30())
@@ -212,6 +226,8 @@ impl Application for AppModel {
                 .map(|theme| theme.translate())
                 .collect(),
             key_binds: key_binds(),
+            toasts: widget::toaster::Toasts::new(Message::CloseToast),
+            pending_window_size: None,
         };
         let command = app.update_title();
         (
@@ -286,27 +302,87 @@ impl Application for AppModel {
         match self.screen {
             Screen::DeviceSelection(_) => Vec::new(),
             Screen::AddDevice(_) => vec![
-                widget::button::icon(crate::icons::arrow_back())
-                    .on_press(Message::BackToDeviceSelection)
-                    .into(),
+                widget::tooltip(
+                    widget::button::icon(crate::icons::arrow_back())
+                        .on_press(Message::BackToDeviceSelection),
+                    widget::text::caption(fl!("back")),
+                    widget::tooltip::Position::Bottom,
+                )
+                .into(),
             ],
-            Screen::DeviceSettings => vec![
-                widget::button::icon(crate::icons::arrow_back())
-                    .on_press(Message::BackFromDeviceSettings)
+            Screen::DeviceSettings => {
+                let tooltip_text = if self
+                    .active_device
+                    .as_ref()
+                    .is_some_and(|d| d.model.can_navigate_back())
+                {
+                    fl!("back")
+                } else {
+                    fl!("all-devices")
+                };
+                vec![
+                    widget::tooltip(
+                        widget::button::icon(crate::icons::arrow_back())
+                            .on_press(Message::BackFromDeviceSettings),
+                        widget::text::caption(tooltip_text),
+                        widget::tooltip::Position::Bottom,
+                    )
                     .into(),
-            ],
+                ]
+            }
         }
     }
 
     fn header_end(&self) -> Vec<cosmic::Element<'_, Self::Message>> {
         vec![
-            widget::button::icon(crate::icons::settings())
-                .on_press(Message::ToggleSettings)
-                .into(),
-            widget::button::icon(crate::icons::help())
-                .on_press(Message::ToggleAbout)
-                .into(),
+            widget::tooltip(
+                widget::button::icon(crate::icons::settings()).on_press(Message::ToggleSettings),
+                widget::text::caption(fl!("settings")),
+                widget::tooltip::Position::Bottom,
+            )
+            .into(),
+            widget::tooltip(
+                widget::button::icon(crate::icons::help()).on_press(Message::ToggleAbout),
+                widget::text::caption(fl!("about")),
+                widget::tooltip::Position::Bottom,
+            )
+            .into(),
         ]
+    }
+
+    fn on_window_resize(
+        &mut self,
+        id: cosmic::iced::window::Id,
+        width: f32,
+        height: f32,
+    ) {
+        if self
+            .core
+            .main_window_id()
+            .is_some_and(|main_id| main_id == id)
+            && !self.core.window.is_maximized
+            && width >= 400.0
+            && height >= 300.0
+        {
+            self.pending_window_size = Some((width.round() as u32, height.round() as u32));
+        }
+    }
+
+    fn on_close_requested(&self, id: cosmic::iced::window::Id) -> Option<Self::Message> {
+        if self
+            .core
+            .main_window_id()
+            .is_some_and(|main_id| main_id == id)
+        {
+            Some(Message::SaveWindowSize)
+        } else {
+            None
+        }
+    }
+
+    fn on_app_exit(&mut self) -> Option<Self::Message> {
+        self.persist_window_size_sync();
+        None
     }
 
     fn view(&self) -> cosmic::Element<'_, Self::Message> {
@@ -317,7 +393,7 @@ impl Application for AppModel {
         let active_battery = self.active_device.as_ref().map(|d| d.model.battery_summary());
         let connecting_mac = self.connecting.as_ref().map(|c| c.mac_address);
 
-        widget::Column::with_capacity(2)
+        let body = widget::Column::with_capacity(2)
             .push_maybe(
                 self.warnings.front().map(|message| {
                     crate::warning::warning(message).on_close(Message::CloseWarning)
@@ -337,8 +413,9 @@ impl Application for AppModel {
                     .as_ref()
                     .map(|d| d.model.view().map(Message::DeviceSettingsScreen))
                     .unwrap_or_else(|| widget::space().into()),
-            })
-            .into()
+            });
+
+        widget::toaster(&self.toasts, body)
     }
 
     fn dialog(&self) -> Option<cosmic::Element<'_, Self::Message>> {
@@ -592,12 +669,31 @@ impl Application for AppModel {
             Message::ActivateDeviceSelectionScreen => {
                 let (model, task) = DeviceSelectionModel::new(self.session.clone());
                 self.screen = Screen::DeviceSelection(model);
-                return task.map(Message::DeviceSelectionScreen).map(Into::into);
+                self.sync_context_drawer();
+                return Task::batch([
+                    self.update_title(),
+                    task.map(Message::DeviceSelectionScreen).map(Into::into),
+                ]);
             }
             Message::DeviceSettingsScreen(message) => {
                 if let Some(ref mut active) = self.active_device {
+                    let is_quick_preset_activated = matches!(
+                        message,
+                        device_settings::Message::QuickPresets(
+                            device_settings::quick_presets::Message::ActivateQuickPreset(_)
+                        )
+                    );
                     let action = active.model.update(message);
-                    return self.handle_device_settings_action(action);
+                    self.sync_context_drawer();
+                    let action_task = self.handle_device_settings_action(action);
+                    if is_quick_preset_activated {
+                        let toast_task = self
+                            .toasts
+                            .push(widget::toaster::Toast::new(fl!("quick-preset-applied")))
+                            .map(Into::into);
+                        return Task::batch([action_task, toast_task]);
+                    }
+                    return action_task;
                 }
             }
             Message::CloseDialog => self.dialog_page = None,
@@ -640,18 +736,27 @@ impl Application for AppModel {
             Message::BackToDeviceSelection => {
                 let (model, task) = DeviceSelectionModel::new(self.session.clone());
                 self.screen = Screen::DeviceSelection(model);
-                return task.map(Message::DeviceSelectionScreen).map(Into::into);
+                self.sync_context_drawer();
+                return Task::batch([
+                    self.update_title(),
+                    task.map(Message::DeviceSelectionScreen).map(Into::into),
+                ]);
             }
             Message::BackFromDeviceSettings => {
                 if let Some(ref mut active) = self.active_device
                     && active.model.can_navigate_back()
                 {
                     let action = active.model.navigate_back();
+                    self.sync_context_drawer();
                     return self.handle_device_settings_action(action);
                 }
                 let (model, task) = DeviceSelectionModel::new(self.session.clone());
                 self.screen = Screen::DeviceSelection(model);
-                return task.map(Message::DeviceSelectionScreen).map(Into::into);
+                self.sync_context_drawer();
+                return Task::batch([
+                    self.update_title(),
+                    task.map(Message::DeviceSelectionScreen).map(Into::into),
+                ]);
             }
             Message::ConnectToDeviceFailed(mac_address, message) => {
                 if self
@@ -682,7 +787,11 @@ impl Application for AppModel {
                     model,
                 });
                 self.screen = Screen::DeviceSettings;
-                return task.map(Message::DeviceSettingsScreen).map(Into::into);
+                self.sync_context_drawer();
+                return Task::batch([
+                    self.update_title(),
+                    task.map(Message::DeviceSettingsScreen).map(Into::into),
+                ]);
             }
             Message::Warning(message) => {
                 // cap max number of warnings, since it's bad UX to have to close a million of them if something goes wrong and spams them
@@ -694,13 +803,23 @@ impl Application for AppModel {
             Message::CloseWarning => {
                 self.warnings.pop_front();
             }
-            Message::CloseContextDrawer => self.context_drawer_screen = None,
+            Message::CloseToast(id) => {
+                self.toasts.remove(id);
+            }
+            Message::SaveWindowSize => {
+                self.persist_window_size_sync();
+            }
+            Message::CloseContextDrawer => {
+                self.context_drawer_screen = None;
+                self.sync_context_drawer();
+            }
             Message::ToggleAbout => {
                 if matches!(self.context_drawer_screen, Some(ContextDrawerScreen::About)) {
                     self.context_drawer_screen = None;
                 } else {
                     self.context_drawer_screen = Some(ContextDrawerScreen::About);
                 }
+                self.sync_context_drawer();
             }
             Message::OpenUrl(url) => {
                 if let Err(err) = open::that_detached(&url) {
@@ -758,10 +877,41 @@ impl AppModel {
 
     pub fn update_title(&mut self) -> cosmic::app::Task<Message> {
         if let Some(id) = self.core.main_window_id() {
-            self.set_header_title(fl!("openscq30"));
-            self.set_window_title(fl!("openscq30"), id)
+            let (header_title, window_title) = match (&self.screen, &self.active_device) {
+                (Screen::DeviceSettings, Some(active)) => {
+                    let device_name = active.paired_device.model.translate();
+                    (
+                        format!("{device_name} — {}", fl!("openscq30")),
+                        format!("{device_name} — {}", fl!("openscq30")),
+                    )
+                }
+                _ => (fl!("openscq30"), fl!("openscq30")),
+            };
+            self.set_header_title(header_title);
+            self.set_window_title(window_title, id)
         } else {
             Task::none()
+        }
+    }
+
+    fn sync_context_drawer(&mut self) {
+        let should_show = self.context_drawer().is_some();
+        self.set_show_context(should_show);
+    }
+
+    fn persist_window_size_sync(&mut self) {
+        let Some((width, height)) = self.pending_window_size else {
+            return;
+        };
+        let current = self.config.get();
+        if current.window_width == Some(width) && current.window_height == Some(height) {
+            return;
+        }
+        if let Err(err) = self.config.modify_sync(|inner| {
+            inner.window_width = Some(width);
+            inner.window_height = Some(height);
+        }) {
+            tracing::warn!("failed to persist window size: {err:?}");
         }
     }
 
@@ -799,9 +949,19 @@ impl AppModel {
             device_settings::Action::Warning(message) => {
                 Task::done(Message::Warning(message).into())
             }
+            device_settings::Action::CopyToClipboard(text) => Task::batch([
+                cosmic::iced::clipboard::write(text),
+                self.toasts
+                    .push(widget::toaster::Toast::new(fl!("copied-to-clipboard")))
+                    .map(Into::into),
+            ]),
             device_settings::Action::FocusTextInput(id) => widget::text_input::focus(id),
+            device_settings::Action::SwitchDevice => {
+                Task::done(Message::BackToDeviceSelection.into())
+            }
             device_settings::Action::Disconnect => {
                 self.active_device = None;
+                self.sync_context_drawer();
                 if matches!(self.screen, Screen::DeviceSettings) {
                     Task::done(Message::ActivateDeviceSelectionScreen.into())
                 } else {
@@ -820,6 +980,7 @@ impl AppModel {
         } else {
             self.context_drawer_screen = Some(ContextDrawerScreen::Settings);
         }
+        self.sync_context_drawer();
     }
 }
 

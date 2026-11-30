@@ -7,19 +7,31 @@ pub mod dual_connections;
 pub mod helpers;
 pub mod more_settings;
 pub mod safe_volume;
+pub mod sidebar;
 pub mod sound_effects;
 
 use std::{borrow::Cow, collections::HashMap};
 
-use cosmic::{Element, widget};
-use openscq30_lib::settings::{self, SettingId, Value};
+use cosmic::{
+    Element,
+    iced::{Length, Size},
+    widget,
+};
+use openscq30_lib::{
+    DeviceModel,
+    settings::{self, SettingId, Value},
+};
 
 use crate::{
-    device_settings::{Message as DeviceMessage, SettingUiState},
+    device_settings::{
+        Message as DeviceMessage, SettingUiState, quick_presets::QuickPresetsModel,
+    },
     fl,
     soundcore::helpers::{
-        get_modifiable_select, get_multi_select_with_remove, get_preset_eq, parse_db_value,
+        get_equalizer, get_modifiable_select, get_multi_select_with_remove, get_preset_eq,
+        parse_db_value,
     },
+    theme::desktop_page,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -39,9 +51,12 @@ pub enum SoundcoreRoute {
 #[derive(Clone, Debug)]
 pub enum SoundcoreMessage {
     Navigate(SoundcoreRoute),
+    SelectTabIndex(usize),
     Back,
     TogglePresetMore,
     ActivateCustomEq,
+    ResetCustomEqFlat,
+    ToggleEqImportExport,
     SelectCustomEqProfile(usize),
     OpenGesturePicker(SettingId),
     CloseGesturePicker,
@@ -68,6 +83,7 @@ pub enum SoundcoreDialog {
 pub struct SoundcoreUiState {
     pub route: SoundcoreRoute,
     pub preset_expanded: bool,
+    pub eq_import_export_open: bool,
     pub last_custom_profile: Option<Cow<'static, str>>,
     pub picking_gesture: Option<SettingId>,
     pub manage_dual_history: bool,
@@ -92,7 +108,7 @@ impl SoundcoreUiState {
     }
 
     pub fn can_navigate_back(&self) -> bool {
-        self.picking_gesture.is_some() || self.route != SoundcoreRoute::Dashboard
+        self.picking_gesture.is_some() || self.route == SoundcoreRoute::ClassicView
     }
 
     pub fn navigate_back(&mut self) -> Vec<(SettingId, Value)> {
@@ -102,17 +118,20 @@ impl SoundcoreUiState {
         let prev = self.route;
         self.route = match prev {
             SoundcoreRoute::Dashboard => SoundcoreRoute::Dashboard,
+            SoundcoreRoute::ClassicView => SoundcoreRoute::MoreSettings,
             SoundcoreRoute::SoundEffects
+            | SoundcoreRoute::CustomEqualizer
             | SoundcoreRoute::Controls
             | SoundcoreRoute::MoreSettings
-            | SoundcoreRoute::QuickPresets => SoundcoreRoute::Dashboard,
-            SoundcoreRoute::CustomEqualizer => SoundcoreRoute::SoundEffects,
-            SoundcoreRoute::DualConnections
+            | SoundcoreRoute::DualConnections
             | SoundcoreRoute::SafeVolume
-            | SoundcoreRoute::ClassicView => SoundcoreRoute::MoreSettings,
+            | SoundcoreRoute::QuickPresets => SoundcoreRoute::Dashboard,
         };
         if prev == SoundcoreRoute::SafeVolume && self.route != SoundcoreRoute::SafeVolume {
-            return vec![(SettingId::LimitHighVolumeDecibelMonitoring, Value::Bool(false))];
+            return vec![(
+                SettingId::LimitHighVolumeDecibelMonitoring,
+                Value::Bool(false),
+            )];
         }
         if prev == SoundcoreRoute::DualConnections {
             self.manage_dual_history = false;
@@ -124,9 +143,48 @@ impl SoundcoreUiState {
     pub fn on_disconnect_cleanup(&mut self) -> Vec<(SettingId, Value)> {
         if self.route == SoundcoreRoute::SafeVolume {
             self.route = SoundcoreRoute::Dashboard;
-            return vec![(SettingId::LimitHighVolumeDecibelMonitoring, Value::Bool(false))];
+            return vec![(
+                SettingId::LimitHighVolumeDecibelMonitoring,
+                Value::Bool(false),
+            )];
         }
         Vec::new()
+    }
+
+    fn transition_route(
+        &mut self,
+        next_raw: SoundcoreRoute,
+        settings: &HashMap<SettingId, SettingUiState>,
+        settings_to_apply: &mut Vec<(SettingId, Value)>,
+    ) {
+        let next = if next_raw == SoundcoreRoute::CustomEqualizer {
+            SoundcoreRoute::SoundEffects
+        } else {
+            next_raw
+        };
+        let prev = self.route;
+        self.route = next;
+        if next != SoundcoreRoute::Controls {
+            self.picking_gesture = None;
+        }
+        if prev == SoundcoreRoute::DualConnections && next != SoundcoreRoute::DualConnections {
+            self.manage_dual_history = false;
+            self.pairing_notice = false;
+        }
+        if next == SoundcoreRoute::SafeVolume && prev != SoundcoreRoute::SafeVolume {
+            self.displayed_db = helpers::get_info(settings, SettingId::LimitHighVolumeCurrentDb)
+                .and_then(parse_db_value)
+                .unwrap_or(0) as f32;
+            settings_to_apply.push((
+                SettingId::LimitHighVolumeDecibelMonitoring,
+                Value::Bool(true),
+            ));
+        } else if prev == SoundcoreRoute::SafeVolume && next != SoundcoreRoute::SafeVolume {
+            settings_to_apply.push((
+                SettingId::LimitHighVolumeDecibelMonitoring,
+                Value::Bool(false),
+            ));
+        }
     }
 
     pub fn update(
@@ -144,33 +202,12 @@ impl SoundcoreUiState {
 
         match message {
             SoundcoreMessage::Navigate(next) => {
-                let prev = self.route;
-                self.route = next;
-                if next != SoundcoreRoute::Controls {
-                    self.picking_gesture = None;
-                }
-                if prev == SoundcoreRoute::DualConnections
-                    && next != SoundcoreRoute::DualConnections
-                {
-                    self.manage_dual_history = false;
-                    self.pairing_notice = false;
-                }
-                if next == SoundcoreRoute::SafeVolume && prev != SoundcoreRoute::SafeVolume {
-                    self.displayed_db =
-                        helpers::get_info(settings, SettingId::LimitHighVolumeCurrentDb)
-                            .and_then(parse_db_value)
-                            .unwrap_or(0) as f32;
-                    settings_to_apply.push((
-                        SettingId::LimitHighVolumeDecibelMonitoring,
-                        Value::Bool(true),
-                    ));
-                } else if prev == SoundcoreRoute::SafeVolume
-                    && next != SoundcoreRoute::SafeVolume
-                {
-                    settings_to_apply.push((
-                        SettingId::LimitHighVolumeDecibelMonitoring,
-                        Value::Bool(false),
-                    ));
+                self.transition_route(next, settings, &mut settings_to_apply);
+            }
+            SoundcoreMessage::SelectTabIndex(idx) => {
+                let items = sidebar::available_nav_items(settings, true);
+                if let Some(item) = items.get(idx) {
+                    self.transition_route(item.route, settings, &mut settings_to_apply);
                 }
             }
             SoundcoreMessage::Back => {
@@ -178,6 +215,9 @@ impl SoundcoreUiState {
             }
             SoundcoreMessage::TogglePresetMore => {
                 self.preset_expanded = !self.preset_expanded;
+            }
+            SoundcoreMessage::ToggleEqImportExport => {
+                self.eq_import_export_open = !self.eq_import_export_open;
             }
             SoundcoreMessage::ActivateCustomEq => {
                 if let Some((select, _)) =
@@ -204,6 +244,17 @@ impl SoundcoreUiState {
                     settings_to_apply.push((
                         SettingId::PresetEqualizerProfile,
                         Value::OptionalString(None),
+                    ));
+                }
+            }
+            SoundcoreMessage::ResetCustomEqFlat => {
+                if let Some((eq_spec, read_only, _)) =
+                    get_equalizer(settings, SettingId::VolumeAdjustments)
+                    && !read_only
+                {
+                    settings_to_apply.push((
+                        SettingId::VolumeAdjustments,
+                        Value::I16Vec(vec![0; eq_spec.band_hz.len()]),
                     ));
                 }
             }
@@ -345,32 +396,211 @@ impl SoundcoreUiState {
 
     pub fn view<'a>(
         &'a self,
+        device_model: DeviceModel,
         device_name: &'a str,
         settings: &'a HashMap<SettingId, SettingUiState>,
+        quick_presets_model: &'a QuickPresetsModel,
         has_quick_presets: bool,
     ) -> Element<'a, DeviceMessage> {
+        widget::responsive(move |size: Size| {
+            let content = self.render_active_route(
+                device_model,
+                device_name,
+                settings,
+                quick_presets_model,
+                has_quick_presets,
+                size.width,
+            );
+
+            if size.width >= 780.0 {
+                widget::row![
+                    sidebar::desktop_sidebar(
+                        device_model,
+                        device_name,
+                        settings,
+                        self.route,
+                        has_quick_presets,
+                    ),
+                    widget::container(content)
+                        .width(Length::Fill)
+                        .height(Length::Fill),
+                ]
+                .spacing(12)
+                .padding([8, 12])
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into()
+            } else {
+                widget::column![
+                    sidebar::compact_top_nav(settings, self.route, has_quick_presets),
+                    widget::container(content)
+                        .width(Length::Fill)
+                        .height(Length::Fill),
+                ]
+                .spacing(8)
+                .padding([8, 12])
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into()
+            }
+        })
+        .into()
+    }
+
+    fn render_active_route<'a>(
+        &'a self,
+        device_model: DeviceModel,
+        device_name: &'a str,
+        settings: &'a HashMap<SettingId, SettingUiState>,
+        quick_presets_model: &'a QuickPresetsModel,
+        has_quick_presets: bool,
+        viewport_width: f32,
+    ) -> Element<'a, DeviceMessage> {
+        let content_width = if viewport_width >= 780.0 {
+            viewport_width - 284.0
+        } else {
+            viewport_width - 24.0
+        };
+
         match self.route {
-            SoundcoreRoute::Dashboard => {
-                dashboard::view(device_name, settings, has_quick_presets)
+            SoundcoreRoute::Dashboard => dashboard::view(
+                device_model,
+                device_name,
+                settings,
+                quick_presets_model.presets(),
+                has_quick_presets,
+                content_width,
+            ),
+            SoundcoreRoute::SoundEffects | SoundcoreRoute::CustomEqualizer => {
+                sound_effects::view(
+                    settings,
+                    self.preset_expanded,
+                    self.eq_import_export_open,
+                    content_width,
+                )
             }
-            SoundcoreRoute::SoundEffects => {
-                sound_effects::view(settings, self.preset_expanded)
+            SoundcoreRoute::Controls => {
+                controls::view(settings, self.picking_gesture, content_width)
             }
-            SoundcoreRoute::CustomEqualizer => custom_eq::view(settings),
-            SoundcoreRoute::Controls => controls::view(settings, self.picking_gesture),
-            SoundcoreRoute::MoreSettings => more_settings::view(settings, has_quick_presets),
-            SoundcoreRoute::DualConnections => {
-                dual_connections::view(settings, self.manage_dual_history, self.pairing_notice)
+            SoundcoreRoute::MoreSettings => {
+                more_settings::view(settings, has_quick_presets, content_width)
             }
+            SoundcoreRoute::DualConnections => dual_connections::view(
+                settings,
+                self.manage_dual_history,
+                self.pairing_notice,
+                content_width,
+            ),
             SoundcoreRoute::SafeVolume => safe_volume::view(
                 settings,
                 self.displayed_db,
                 self.wave_phase,
                 self.safe_volume_info,
+                content_width,
             ),
-            SoundcoreRoute::QuickPresets | SoundcoreRoute::ClassicView => {
-                dashboard::view(device_name, settings, has_quick_presets)
-            }
+            SoundcoreRoute::QuickPresets => desktop_page(
+                widget::column![
+                    widget::text::title2(fl!("quick-presets")).font(cosmic::font::bold()),
+                    quick_presets_model.view().map(Into::into),
+                ]
+                .spacing(14)
+                .padding([4, 0]),
+            ),
+            SoundcoreRoute::ClassicView => dashboard::view(
+                device_model,
+                device_name,
+                settings,
+                quick_presets_model.presets(),
+                has_quick_presets,
+                content_width,
+            ),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::device_settings::SettingVariantUiState;
+    use openscq30_lib::settings::Equalizer;
+
+    fn eq_setting(read_only: bool, bands: usize, values: Vec<i16>) -> SettingUiState {
+        SettingUiState {
+            setting_id: SettingId::VolumeAdjustments,
+            translated_name: "EQ".to_string(),
+            variant_state: SettingVariantUiState::Equalizer {
+                setting: Equalizer {
+                    band_hz: (0..bands).map(|i| 100 * (1 << i) as u16).collect(),
+                    fraction_digits: 1,
+                    min: -60,
+                    max: 60,
+                },
+                read_only,
+                value: values,
+            },
+        }
+    }
+
+    #[test]
+    fn tab_navigation_and_back_cleanup() {
+        let mut settings = HashMap::new();
+        settings.insert(SettingId::VolumeAdjustments, eq_setting(false, 8, vec![10; 8]));
+        settings.insert(
+            SettingId::LimitHighVolume,
+            SettingUiState {
+                setting_id: SettingId::LimitHighVolume,
+                translated_name: "Safe Volume".to_string(),
+                variant_state: SettingVariantUiState::Toggle { value: true },
+            },
+        );
+
+        let mut ui = SoundcoreUiState::default();
+        assert_eq!(ui.route, SoundcoreRoute::Dashboard);
+        assert!(!ui.can_navigate_back());
+
+        // Jump to Sound & EQ (index 1)
+        ui.update(SoundcoreMessage::SelectTabIndex(1), &settings);
+        assert_eq!(ui.route, SoundcoreRoute::SoundEffects);
+
+        // Navigate to SafeVolume enables monitoring
+        let out = ui.update(
+            SoundcoreMessage::Navigate(SoundcoreRoute::SafeVolume),
+            &settings,
+        );
+        assert_eq!(ui.route, SoundcoreRoute::SafeVolume);
+        assert_eq!(
+            out.settings_to_apply,
+            vec![(
+                SettingId::LimitHighVolumeDecibelMonitoring,
+                Value::Bool(true)
+            )]
+        );
+
+        // Back from SafeVolume turns monitoring off
+        let out = ui.update(SoundcoreMessage::Back, &settings);
+        assert_eq!(ui.route, SoundcoreRoute::Dashboard);
+        assert_eq!(
+            out.settings_to_apply,
+            vec![(
+                SettingId::LimitHighVolumeDecibelMonitoring,
+                Value::Bool(false)
+            )]
+        );
+    }
+
+    #[test]
+    fn reset_custom_eq_flat_produces_zeroes() {
+        let mut settings = HashMap::new();
+        settings.insert(
+            SettingId::VolumeAdjustments,
+            eq_setting(false, 8, vec![20, -10, 5, 0, 15, -20, 30, 10]),
+        );
+
+        let mut ui = SoundcoreUiState::default();
+        let out = ui.update(SoundcoreMessage::ResetCustomEqFlat, &settings);
+        assert_eq!(
+            out.settings_to_apply,
+            vec![(SettingId::VolumeAdjustments, Value::I16Vec(vec![0; 8]))]
+        );
     }
 }

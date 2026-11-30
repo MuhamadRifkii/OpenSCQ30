@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use cosmic::{
     Element, Task, Theme,
-    iced::{self, Alignment, Background, Color, Length, Point, Rectangle},
+    iced::{Alignment, Background, Color, Length, Point, Rectangle, Size},
     theme, widget,
 };
 use macaddr::MacAddr6;
@@ -13,8 +13,9 @@ use crate::{
     fl, handle_soft_error, icons,
     soundcore::{artwork, battery, helpers::BatterySummary},
     theme::{
-        SOUNDCORE_GREEN, SoundcorePalette, card_button_style, centered_page, pill_button_style,
-        secondary_text, soundcore_card, transparent_row_button_style,
+        SOUNDCORE_GREEN, SoundcorePalette, accent_cta_button_style, card_button_style,
+        desktop_page, pill_button_style, secondary_text, soundcore_card,
+        transparent_row_button_style,
     },
     utils::coalesce_result,
 };
@@ -68,80 +69,96 @@ impl DeviceSelectionModel {
         active_battery: Option<BatterySummary>,
         connecting_mac: Option<MacAddr6>,
     ) -> Element<'a, Message> {
-        let mut col = widget::column::with_capacity(self.paired_devices.len() + 3).spacing(14);
-        col = col.push(
-            widget::container(
-                widget::text::title2(fl!("my-devices")).font(cosmic::font::bold()),
-            )
-            .padding([4, 2]),
-        );
-
-        if self.paired_devices.is_empty() {
-            col = col.push(soundcore_card(
-                widget::column![
-                    artwork::earbuds_artwork(120.0),
-                    widget::text::title4(fl!("no-paired-devices"))
-                        .font(cosmic::font::semibold()),
-                    secondary_text(fl!("add-device-prompt"), 13.0),
-                ]
-                .spacing(8)
-                .align_x(Alignment::Center)
-                .width(Length::Fill),
-            ));
-        } else {
-            for (index, device) in self.paired_devices.iter().enumerate() {
-                let is_connected = active_mac == Some(device.mac_address);
-                let is_connecting = connecting_mac == Some(device.mac_address);
-                let card_battery = is_connected.then_some(active_battery).flatten();
-                col = col.push(device_card(
-                    index,
-                    device,
-                    is_connected,
-                    is_connecting,
-                    card_battery,
-                ));
-            }
-        }
-
-        let add_card = widget::button::custom(
-            widget::row![
-                icons::tinted_primary(icons::add(), 18),
-                widget::text::body(fl!("add-device"))
-                    .size(15)
-                    .font(cosmic::font::semibold()),
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center)
-            .width(Length::Fill),
-        )
-        .class(card_button_style(18.0))
-        .padding([16, 20])
-        .width(Length::Fill)
-        .on_press(Message::AddDevice);
-
-        // Center "+ Add Device" cleanly inside card button
-        let _ = add_card;
-        let centered_add_card = widget::button::custom(
-            widget::container(
+        widget::responsive(move |size: Size| {
+            let add_btn = widget::button::custom(
                 widget::row![
-                    icons::tinted_primary(icons::add(), 18),
+                    icons::tinted_on_accent(icons::add(), 16),
                     widget::text::body(fl!("add-device"))
-                        .size(15)
+                        .size(13.5)
                         .font(cosmic::font::semibold()),
                 ]
                 .spacing(8)
                 .align_y(Alignment::Center),
             )
-            .center_x(Length::Fill),
-        )
-        .class(card_button_style(18.0))
-        .padding([16, 20])
-        .width(Length::Fill)
-        .on_press(Message::AddDevice);
+            .class(accent_cta_button_style())
+            .padding([10, 18])
+            .on_press(Message::AddDevice);
 
-        col = col.push(centered_add_card);
+            let header = widget::row![
+                widget::column![
+                    widget::text::title2(fl!("my-devices")).font(cosmic::font::bold()),
+                    secondary_text(
+                        fl!("paired-devices-count", count = self.paired_devices.len()),
+                        12.5,
+                    ),
+                ]
+                .spacing(2)
+                .width(Length::Fill),
+                add_btn,
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center)
+            .width(Length::Fill);
 
-        centered_page(col.padding([8, 0]))
+            let mut col = widget::column::with_capacity(3)
+                .push(header)
+                .spacing(18);
+
+            if self.paired_devices.is_empty() {
+                col = col.push(soundcore_card(
+                    widget::column![
+                        artwork::earbuds_artwork(136.0),
+                        widget::text::title4(fl!("no-paired-devices"))
+                            .font(cosmic::font::semibold()),
+                        secondary_text(fl!("add-device-prompt"), 13.0),
+                    ]
+                    .spacing(10)
+                    .align_x(Alignment::Center)
+                    .padding([24, 16])
+                    .width(Length::Fill),
+                ));
+            } else {
+                let columns = if size.width >= 1040.0 {
+                    3
+                } else if size.width >= 680.0 {
+                    2
+                } else {
+                    1
+                };
+                let mut grid = widget::column::with_capacity(
+                    self.paired_devices.len().div_ceil(columns),
+                )
+                .spacing(14);
+
+                for (chunk_idx, chunk) in self.paired_devices.chunks(columns).enumerate() {
+                    let mut row = widget::row::with_capacity(columns).spacing(14);
+                    for (offset, device) in chunk.iter().enumerate() {
+                        let index = chunk_idx * columns + offset;
+                        let is_connected = active_mac == Some(device.mac_address);
+                        let is_connecting = connecting_mac == Some(device.mac_address);
+                        let card_battery = is_connected.then_some(active_battery).flatten();
+                        row = row.push(
+                            widget::container(device_card(
+                                index,
+                                device,
+                                is_connected,
+                                is_connecting,
+                                card_battery,
+                            ))
+                            .width(Length::Fill),
+                        );
+                    }
+                    for _ in chunk.len()..columns {
+                        row = row.push(widget::space().width(Length::Fill));
+                    }
+                    grid = grid.push(row);
+                }
+                col = col.push(grid);
+            }
+
+            desktop_page(col.padding([4, 0]))
+        })
+        .into()
     }
 
     #[must_use]
@@ -173,28 +190,11 @@ fn device_card<'a>(
     is_connecting: bool,
     battery_summary: Option<BatterySummary>,
 ) -> Element<'a, Message> {
-    let top_trailing: Option<Element<'a, Message>> = if is_connecting {
-        Some(
-            widget::container(widget::progress_bar::indeterminate_circular().size(18.0))
-                .align_y(Alignment::Center)
-                .into(),
-        )
-    } else if is_connected
-        && let Some(ref summary) = battery_summary
-        && summary.has_any()
-    {
-        Some(battery::compact_battery_strip(summary))
-    } else {
-        None
-    };
-
     let status_row: Element<'a, Message> = if is_connecting {
         widget::row![
-            widget::canvas(StatusDotCanvas { active: true })
-                .width(8)
-                .height(8),
+            widget::progress_bar::indeterminate_circular().size(15.0),
             widget::text::caption(fl!("connecting"))
-                .size(13)
+                .size(12.5)
                 .width(Length::Fill),
             widget::button::custom(widget::text::caption(fl!("cancel")).size(11))
                 .class(pill_button_style(false, false))
@@ -209,31 +209,33 @@ fn device_card<'a>(
             widget::canvas(StatusDotCanvas { active: true })
                 .width(8)
                 .height(8),
-            widget::text::body(fl!("connected")).size(13).class(theme::Text::Custom(
-                |theme| {
+            widget::text::body(fl!("connected"))
+                .size(12.5)
+                .class(theme::Text::Custom(|theme| {
                     let p = SoundcorePalette::from_theme(theme);
-                    iced::widget::text::Style {
+                    cosmic::iced::widget::text::Style {
                         color: Some(p.text_secondary),
                         ..Default::default()
                     }
-                },
-            )),
-            secondary_text(device.mac_address.to_string(), 11.0).width(Length::Fill),
+                }))
+                .width(Length::Fill),
         ]
         .spacing(6)
         .align_y(Alignment::Center)
         .into()
     } else {
         widget::row![
-            secondary_text(fl!("not-connected"), 13.0),
-            secondary_text(device.mac_address.to_string(), 11.0).width(Length::Fill),
+            widget::canvas(StatusDotCanvas { active: false })
+                .width(8)
+                .height(8),
+            secondary_text(fl!("not-connected"), 12.5).width(Length::Fill),
         ]
-        .spacing(8)
+        .spacing(6)
         .align_y(Alignment::Center)
         .into()
     };
 
-    let mut title_line = widget::row::with_capacity(3)
+    let mut title_line = widget::row::with_capacity(2)
         .push(
             widget::text::title4(device.model.translate())
                 .font(cosmic::font::bold())
@@ -265,32 +267,45 @@ fn device_card<'a>(
         );
     }
 
-    if let Some(trailing) = top_trailing {
-        title_line = title_line.push(trailing);
-    }
-
-    let info_col = widget::column![title_line, status_row]
-        .spacing(6)
-        .width(Length::Fill);
-
-    let card_row = widget::row![
-        artwork::compact_earbuds_artwork(60.0),
-        info_col,
+    let mut card_content = widget::column![
+        widget::row![
+            artwork::compact_device_artwork(Some(device.model), 56.0),
+            widget::column![
+                title_line,
+                status_row,
+                secondary_text(device.mac_address.to_string(), 11.0),
+            ]
+            .spacing(4)
+            .width(Length::Fill),
+        ]
+        .spacing(14)
+        .align_y(Alignment::Center)
+        .width(Length::Fill),
     ]
-    .spacing(16)
-    .align_y(Alignment::Center)
+    .spacing(10)
     .width(Length::Fill);
 
-    let main_btn = widget::button::custom(card_row.width(Length::Fill))
+    if is_connected
+        && let Some(ref summary) = battery_summary
+        && summary.has_any()
+    {
+        card_content = card_content.push(battery::compact_battery_strip(summary));
+    }
+
+    let main_btn = widget::button::custom(card_content)
         .class(card_button_style(18.0))
         .padding([16, 16])
         .width(Length::Fill)
         .on_press(Message::ConnectToDevice(index));
 
-    let remove_btn = widget::button::custom(icons::tinted_secondary(icons::close(), 16))
-        .class(transparent_row_button_style(12.0))
-        .padding([8, 8])
-        .on_press(Message::RemoveDevice(index));
+    let remove_btn = widget::tooltip(
+        widget::button::custom(icons::tinted_secondary(icons::close(), 15))
+            .class(transparent_row_button_style(10.0))
+            .padding([7, 7])
+            .on_press(Message::RemoveDevice(index)),
+        widget::text::caption(fl!("remove")),
+        widget::tooltip::Position::Top,
+    );
 
     widget::row![main_btn, remove_btn]
         .spacing(6)
@@ -312,7 +327,7 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for StatusDotCanvas 
         renderer: &cosmic::Renderer,
         _theme: &Theme,
         bounds: Rectangle,
-        _cursor: iced::core::mouse::Cursor,
+        _cursor: cosmic::iced::core::mouse::Cursor,
     ) -> Vec<widget::canvas::Geometry<cosmic::Renderer>> {
         let mut frame = widget::canvas::Frame::new(renderer, bounds.size());
         let center = Point::new(bounds.width / 2.0, bounds.height / 2.0);
@@ -320,7 +335,7 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for StatusDotCanvas 
         let color = if self.active {
             SOUNDCORE_GREEN
         } else {
-            Color::from_rgb(0.5, 0.5, 0.5)
+            Color::from_rgb(0.45, 0.48, 0.54)
         };
         frame.fill(&widget::canvas::Path::circle(center, radius), color);
         vec![frame.into_geometry()]

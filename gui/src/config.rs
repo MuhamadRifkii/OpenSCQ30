@@ -22,6 +22,8 @@ pub struct Config {
 pub struct ConfigInner {
     pub preferred_language: Option<String>,
     pub theme: AppTheme,
+    pub window_width: Option<u32>,
+    pub window_height: Option<u32>,
 }
 
 #[derive(
@@ -72,6 +74,16 @@ impl Config {
         self.save()
     }
 
+    pub fn modify_sync(&mut self, modify: impl Fn(&mut ConfigInner)) -> anyhow::Result<()> {
+        (modify)(&mut self.inner);
+        let output = toml::to_string_pretty(&self.inner).context("serializing config file")?;
+        let _lock = self.write_lock.lock().unwrap();
+        if let Some(parent) = self.path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        fs::write(&self.path, output).context("writing to config file")
+    }
+
     #[must_use]
     fn save(&self) -> oneshot::Receiver<anyhow::Result<()>> {
         let (sender, receiver) = oneshot::channel();
@@ -96,5 +108,30 @@ impl Config {
             _ = sender.send(result.context("writing to config file"));
         });
         receiver
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn window_size_persists_with_modify_sync() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("nested").join("openscq30-gui-config.toml");
+
+        let mut cfg = Config::new(path.clone()).unwrap();
+        assert_eq!(cfg.get().window_width, None);
+        assert_eq!(cfg.get().window_height, None);
+
+        cfg.modify_sync(|inner| {
+            inner.window_width = Some(1280);
+            inner.window_height = Some(820);
+        })
+        .unwrap();
+
+        let reloaded = Config::new(path).unwrap();
+        assert_eq!(reloaded.get().window_width, Some(1280));
+        assert_eq!(reloaded.get().window_height, Some(820));
     }
 }
