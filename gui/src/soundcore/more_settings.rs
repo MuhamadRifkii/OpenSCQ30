@@ -82,7 +82,8 @@ pub fn view<'a>(
                         widget::text::body(label).size(14.5).width(Length::Fill),
                         widget::dropdown(&select.localized_options, selected_idx, move |idx| {
                             DeviceMessage::SetSetting(id, Value::String(opts[idx].clone()))
-                        }),
+                        })
+                        .width(Length::Fixed(165.0)),
                     ]
                     .spacing(12)
                     .align_y(Alignment::Center)

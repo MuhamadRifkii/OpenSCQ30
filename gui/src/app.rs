@@ -454,48 +454,58 @@ impl Application for AppModel {
                     |url| Message::OpenUrl(url.to_owned()),
                     Message::CloseContextDrawer,
                 )),
-                ContextDrawerScreen::Settings => Some(
-                    cosmic::app::context_drawer::context_drawer(
-                        widget::column![
-                            widget::settings::item::builder(fl!("preferred-language"))
-                                .flex_control(widget::dropdown(
-                                    &self.available_language_names,
-                                    Some(
-                                        self.config
-                                            .get()
-                                            .preferred_language
-                                            .as_ref()
-                                            .and_then(|preferred_language| {
-                                                LanguageIdentifier::from_str(preferred_language)
-                                                    .ok()
-                                            })
-                                            .and_then(|preferred_language| {
-                                                self.available_languages
-                                                    .iter()
-                                                    .skip(1)
-                                                    .position(|l| {
-                                                        l.as_ref() == Some(&preferred_language)
-                                                    })
-                                                    .map(|index| index + 1)
-                                            })
-                                            .unwrap_or_default(),
+                ContextDrawerScreen::Settings => {
+                    let selected_language = self
+                        .config
+                        .get()
+                        .preferred_language
+                        .as_ref()
+                        .and_then(|preferred_language| {
+                            LanguageIdentifier::from_str(preferred_language).ok()
+                        })
+                        .and_then(|preferred_language| {
+                            self.available_languages
+                                .iter()
+                                .skip(1)
+                                .position(|l| l.as_ref() == Some(&preferred_language))
+                                .map(|index| index + 1)
+                        })
+                        .unwrap_or_default();
+                    let selected_theme = AppTheme::VARIANTS
+                        .iter()
+                        .position(|theme| *theme == self.config.get().theme);
+
+                    Some(
+                        cosmic::app::context_drawer::context_drawer(
+                            widget::container(
+                                widget::column![
+                                    drawer_dropdown_field(
+                                        fl!("preferred-language"),
+                                        &self.available_language_names,
+                                        Some(selected_language),
+                                        Message::SetPreferredLanguage,
                                     ),
-                                    Message::SetPreferredLanguage,
-                                )),
-                            widget::settings::item::builder(fl!("theme")).flex_control(
-                                widget::dropdown(
-                                    &self.theme_names,
-                                    AppTheme::VARIANTS
-                                        .iter()
-                                        .position(|theme| *theme == self.config.get().theme),
-                                    Message::SetTheme,
-                                )
-                            ),
-                        ],
-                        Message::CloseContextDrawer,
+                                    crate::theme::soundcore_divider(),
+                                    drawer_dropdown_field(
+                                        fl!("theme"),
+                                        &self.theme_names,
+                                        selected_theme,
+                                        Message::SetTheme,
+                                    ),
+                                ]
+                                .spacing(14)
+                                .width(cosmic::iced::Length::Fill),
+                            )
+                            .padding([14, 16])
+                            .width(cosmic::iced::Length::Fill)
+                            .class(cosmic::theme::Container::custom(
+                                crate::theme::elevated_card_style,
+                            )),
+                            Message::CloseContextDrawer,
+                        )
+                        .title(fl!("settings")),
                     )
-                    .title(fl!("settings")),
-                ),
+                }
             }
         } else {
             match &self.screen {
@@ -985,6 +995,26 @@ impl AppModel {
         }
         self.sync_context_drawer();
     }
+}
+
+fn drawer_dropdown_field<'a, S>(
+    label: String,
+    options: &'a [S],
+    selected: Option<usize>,
+    on_select: impl Fn(usize) -> Message + Send + Sync + 'static,
+) -> cosmic::Element<'a, Message>
+where
+    S: AsRef<str> + Send + Sync + Clone + 'static,
+{
+    widget::column![
+        widget::text::body(label)
+            .size(13)
+            .font(cosmic::font::semibold()),
+        widget::dropdown(options, selected, on_select).width(cosmic::iced::Length::Fill),
+    ]
+    .spacing(6)
+    .width(cosmic::iced::Length::Fill)
+    .into()
 }
 
 fn key_binds() -> HashMap<KeyBind, KeyBindAction> {

@@ -190,26 +190,8 @@ pub fn desktop_sidebar<'a>(
         );
     }
 
-    let mut bottom_actions = widget::column::with_capacity(6)
+    let mut bottom_actions = widget::column::with_capacity(5)
         .push(soundcore_divider())
-        .push(
-            widget::button::custom(
-                widget::row![
-                    icons::tinted_secondary(icons::tune(), 16),
-                    widget::text::body(fl!("all-settings-classic"))
-                        .size(12.5)
-                        .width(Length::Fill),
-                ]
-                .spacing(10)
-                .align_y(Alignment::Center),
-            )
-            .class(sidebar_button_style(false))
-            .padding([8, 12])
-            .width(Length::Fill)
-            .on_press(DeviceMessage::Soundcore(SoundcoreMessage::Navigate(
-                SoundcoreRoute::ClassicView,
-            ))),
-        )
         .push(
             widget::button::custom(
                 widget::row![
