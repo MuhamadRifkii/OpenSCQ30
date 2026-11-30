@@ -92,6 +92,7 @@ pub fn desktop_sidebar<'a>(
     settings: &'a HashMap<SettingId, SettingUiState>,
     active_route: SoundcoreRoute,
     has_quick_presets: bool,
+    inline_app_controls: bool,
 ) -> Element<'a, DeviceMessage> {
     let battery_summary = extract_battery_summary(settings);
     let ldac_enabled = get_toggle(settings, SettingId::Ldac).unwrap_or(false);
@@ -189,38 +190,78 @@ pub fn desktop_sidebar<'a>(
         );
     }
 
-    let bottom_actions = widget::column![
-        soundcore_divider(),
-        widget::button::custom(
-            widget::row![
-                icons::tinted_secondary(icons::settings(), 16),
-                widget::text::body(fl!("all-settings-classic"))
-                    .size(12.5)
-                    .width(Length::Fill),
-            ]
-            .spacing(10)
-            .align_y(Alignment::Center),
+    let mut bottom_actions = widget::column::with_capacity(6)
+        .push(soundcore_divider())
+        .push(
+            widget::button::custom(
+                widget::row![
+                    icons::tinted_secondary(icons::tune(), 16),
+                    widget::text::body(fl!("all-settings-classic"))
+                        .size(12.5)
+                        .width(Length::Fill),
+                ]
+                .spacing(10)
+                .align_y(Alignment::Center),
+            )
+            .class(sidebar_button_style(false))
+            .padding([8, 12])
+            .width(Length::Fill)
+            .on_press(DeviceMessage::Soundcore(SoundcoreMessage::Navigate(
+                SoundcoreRoute::ClassicView,
+            ))),
         )
-        .class(sidebar_button_style(false))
-        .padding([8, 12])
-        .width(Length::Fill)
-        .on_press(DeviceMessage::Soundcore(SoundcoreMessage::Navigate(
-            SoundcoreRoute::ClassicView,
-        ))),
-        widget::button::custom(
-            widget::row![
-                icons::tinted_secondary(icons::swap_horiz(), 16),
-                widget::text::body(fl!("switch-device"))
-                    .size(12.5)
-                    .width(Length::Fill),
-            ]
-            .spacing(10)
-            .align_y(Alignment::Center),
+        .push(
+            widget::button::custom(
+                widget::row![
+                    icons::tinted_secondary(icons::swap_horiz(), 16),
+                    widget::text::body(fl!("switch-device"))
+                        .size(12.5)
+                        .width(Length::Fill),
+                ]
+                .spacing(10)
+                .align_y(Alignment::Center),
+            )
+            .class(sidebar_button_style(false))
+            .padding([8, 12])
+            .width(Length::Fill)
+            .on_press(DeviceMessage::SwitchDevice),
         )
-        .class(sidebar_button_style(false))
-        .padding([8, 12])
-        .width(Length::Fill)
-        .on_press(DeviceMessage::SwitchDevice),
+        .spacing(4);
+
+    if inline_app_controls {
+        bottom_actions = bottom_actions.push(
+            widget::row![
+                widget::button::custom(
+                    widget::row![
+                        icons::tinted_secondary(icons::settings(), 15),
+                        widget::text::body(fl!("settings")).size(12.5),
+                    ]
+                    .spacing(7)
+                    .align_y(Alignment::Center),
+                )
+                .class(sidebar_button_style(false))
+                .padding([8, 10])
+                .width(Length::Fill)
+                .on_press(DeviceMessage::OpenSettings),
+                widget::button::custom(
+                    widget::row![
+                        icons::tinted_secondary(icons::help(), 15),
+                        widget::text::body(fl!("about")).size(12.5),
+                    ]
+                    .spacing(7)
+                    .align_y(Alignment::Center),
+                )
+                .class(sidebar_button_style(false))
+                .padding([8, 10])
+                .width(Length::Fill)
+                .on_press(DeviceMessage::OpenAbout),
+            ]
+            .spacing(4)
+            .width(Length::Fill),
+        );
+    }
+
+    bottom_actions = bottom_actions.push(
         widget::button::custom(
             widget::row![
                 widget::text::body(fl!("disconnect"))
@@ -241,8 +282,7 @@ pub fn desktop_sidebar<'a>(
         .padding([8, 12])
         .width(Length::Fill)
         .on_press(DeviceMessage::Disconnect),
-    ]
-    .spacing(4);
+    );
 
     let sidebar_col = widget::column![
         device_card,
@@ -264,6 +304,7 @@ pub fn compact_top_nav<'a>(
     settings: &'a HashMap<SettingId, SettingUiState>,
     active_route: SoundcoreRoute,
     has_quick_presets: bool,
+    inline_app_controls: bool,
 ) -> Element<'a, DeviceMessage> {
     let items = available_nav_items(settings, has_quick_presets);
     let normalized_route = match active_route {
@@ -294,16 +335,53 @@ pub fn compact_top_nav<'a>(
         })
         .collect();
 
-    widget::container(
-        widget::scrollable(widget::row::with_children(buttons).spacing(8))
-            .direction(cosmic::iced::widget::scrollable::Direction::Horizontal(
-                cosmic::iced::widget::scrollable::Scrollbar::hidden(),
-            )),
-    )
-    .width(Length::Fill)
-    .padding([8, 16])
-    .class(theme::Container::custom(sidebar_container_style))
-    .into()
+    let scroll_tabs = widget::scrollable(widget::row::with_children(buttons).spacing(8))
+        .direction(cosmic::iced::widget::scrollable::Direction::Horizontal(
+            cosmic::iced::widget::scrollable::Scrollbar::hidden(),
+        ))
+        .width(Length::Fill);
+
+    let bar_content: Element<'a, DeviceMessage> = if inline_app_controls {
+        widget::row![
+            widget::tooltip(
+                widget::button::custom(icons::tinted_primary(icons::arrow_back(), 16))
+                    .class(pill_button_style(false, false))
+                    .padding([7, 9])
+                    .on_press(DeviceMessage::SwitchDevice),
+                widget::text::caption(fl!("switch-device")),
+                widget::tooltip::Position::Bottom,
+            ),
+            scroll_tabs,
+            widget::tooltip(
+                widget::button::custom(icons::tinted_secondary(icons::settings(), 16))
+                    .class(pill_button_style(false, false))
+                    .padding([7, 9])
+                    .on_press(DeviceMessage::OpenSettings),
+                widget::text::caption(fl!("settings")),
+                widget::tooltip::Position::Bottom,
+            ),
+            widget::tooltip(
+                widget::button::custom(icons::tinted_secondary(icons::help(), 16))
+                    .class(pill_button_style(false, false))
+                    .padding([7, 9])
+                    .on_press(DeviceMessage::OpenAbout),
+                widget::text::caption(fl!("about")),
+                widget::tooltip::Position::Bottom,
+            ),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center)
+        .width(Length::Fill)
+        .into()
+    } else {
+        scroll_tabs.into()
+    };
+
+    widget::container(bar_content)
+        .width(Length::Fill)
+        .padding([8, 12])
+        .class(theme::Container::custom(sidebar_container_style))
+        .into()
 }
 
 struct ConnectedDot;

@@ -178,6 +178,7 @@ impl Application for AppModel {
     fn init(mut core: Core, flags: Self::Flags) -> (Self, cosmic::app::Task<Self::Message>) {
         #[cfg(not(target_os = "linux"))]
         {
+            core.window.show_headerbar = false;
             core.window.show_close = false;
             core.window.show_maximize = false;
             core.window.show_minimize = false;
@@ -230,10 +231,12 @@ impl Application for AppModel {
             pending_window_size: None,
         };
         let command = app.update_title();
+        let titlebar_cmd = app.apply_windows_titlebar_style();
         (
             app,
             cosmic::Task::batch([
                 command,
+                titlebar_cmd,
                 task.map(Message::DeviceSelectionScreen).map(Into::into),
             ]),
         )
@@ -392,6 +395,7 @@ impl Application for AppModel {
             .map(|d| d.paired_device.mac_address);
         let active_battery = self.active_device.as_ref().map(|d| d.model.battery_summary());
         let connecting_mac = self.connecting.as_ref().map(|c| c.mac_address);
+        let inline_app_controls = !self.core.window.show_headerbar;
 
         let body = widget::Column::with_capacity(2)
             .push_maybe(
@@ -400,18 +404,25 @@ impl Application for AppModel {
                 }),
             )
             .push(match &self.screen {
-                Screen::DeviceSelection(device_selection_model) => {
-                    device_selection_model
-                        .view_with_status(active_mac, active_battery, connecting_mac)
-                        .map(Message::DeviceSelectionScreen)
-                }
-                Screen::AddDevice(add_device_model) => {
-                    add_device_model.view().map(Message::AddDeviceScreen)
-                }
+                Screen::DeviceSelection(device_selection_model) => device_selection_model
+                    .view_with_status(
+                        active_mac,
+                        active_battery,
+                        connecting_mac,
+                        inline_app_controls,
+                    )
+                    .map(Message::DeviceSelectionScreen),
+                Screen::AddDevice(add_device_model) => add_device_model
+                    .view(inline_app_controls)
+                    .map(Message::AddDeviceScreen),
                 Screen::DeviceSettings => self
                     .active_device
                     .as_ref()
-                    .map(|d| d.model.view().map(Message::DeviceSettingsScreen))
+                    .map(|d| {
+                        d.model
+                            .view(inline_app_controls)
+                            .map(Message::DeviceSettingsScreen)
+                    })
                     .unwrap_or_else(|| widget::space().into()),
             });
 
@@ -571,7 +582,8 @@ impl Application for AppModel {
                                 d.paired_device.mac_address == paired_device.mac_address
                             }) {
                                 self.screen = Screen::DeviceSettings;
-                                return Task::none();
+                                self.sync_context_drawer();
+                                return self.update_title();
                             }
 
                             if let Some(prev_conn) = self.connecting.take() {
@@ -635,6 +647,8 @@ impl Application for AppModel {
                             self.screen =
                                 Screen::AddDevice(AddDeviceModel::new(self.session.clone()));
                         }
+                        device_selection::Action::OpenSettings => self.toggle_settings(),
+                        device_selection::Action::OpenAbout => self.toggle_about(),
                         device_selection::Action::None => (),
                         device_selection::Action::Warning(message) => {
                             return Task::done(Message::Warning(message).into());
@@ -644,26 +658,8 @@ impl Application for AppModel {
             }
             Message::AddDeviceScreen(message) => {
                 if let Screen::AddDevice(ref mut screen) = self.screen {
-                    match screen.update(message) {
-                        add_device::Action::None => (),
-                        add_device::Action::Task(task) => {
-                            return task.map(Message::AddDeviceScreen).map(Into::into);
-                        }
-                        add_device::Action::AddDevice(paired_device) => {
-                            let database = self.session.clone();
-                            return Task::future(async move {
-                                database
-                                    .pair(paired_device)
-                                    .await
-                                    .map_err(handle_soft_error!())?;
-                                Ok(Message::ActivateDeviceSelectionScreen.into())
-                            })
-                            .map(coalesce_result);
-                        }
-                        add_device::Action::FocusTextInput(id) => {
-                            return widget::text_input::focus(id);
-                        }
-                    }
+                    let action = screen.update(message);
+                    return self.handle_add_device_action(action);
                 }
             }
             Message::ActivateDeviceSelectionScreen => {
@@ -813,14 +809,7 @@ impl Application for AppModel {
                 self.context_drawer_screen = None;
                 self.sync_context_drawer();
             }
-            Message::ToggleAbout => {
-                if matches!(self.context_drawer_screen, Some(ContextDrawerScreen::About)) {
-                    self.context_drawer_screen = None;
-                } else {
-                    self.context_drawer_screen = Some(ContextDrawerScreen::About);
-                }
-                self.sync_context_drawer();
-            }
+            Message::ToggleAbout => self.toggle_about(),
             Message::OpenUrl(url) => {
                 if let Err(err) = open::that_detached(&url) {
                     tracing::error!("error opening url {url}: {err:?}");
@@ -865,14 +854,107 @@ impl Application for AppModel {
         }
         Task::none()
     }
+
+    fn system_theme_mode_update(
+        &mut self,
+        _keys: &[&'static str],
+        new_theme: &cosmic::cosmic_theme::ThemeMode,
+    ) -> cosmic::app::Task<Self::Message> {
+        if matches!(self.config.get().theme, AppTheme::System) {
+            let resolved = if new_theme.is_dark {
+                cosmic::Theme::dark()
+            } else {
+                cosmic::Theme::light()
+            };
+            return self.apply_windows_titlebar_style_for(&resolved);
+        }
+        Task::none()
+    }
 }
 
 impl AppModel {
     fn apply_theme(&self) -> cosmic::app::Task<Message> {
-        cosmic::command::set_theme(crate::theme::resolve_cosmic_theme(
+        let resolved = crate::theme::resolve_cosmic_theme(
             self.config.get().theme,
             Some(self.core.system_theme()),
-        ))
+        );
+        let titlebar_cmd = self.apply_windows_titlebar_style_for(&resolved);
+        Task::batch([cosmic::command::set_theme(resolved), titlebar_cmd])
+    }
+
+    fn apply_windows_titlebar_style(&self) -> cosmic::app::Task<Message> {
+        let resolved = crate::theme::resolve_cosmic_theme(
+            self.config.get().theme,
+            Some(self.core.system_theme()),
+        );
+        self.apply_windows_titlebar_style_for(&resolved)
+    }
+
+    #[cfg(target_os = "windows")]
+    fn apply_windows_titlebar_style_for(
+        &self,
+        theme: &cosmic::Theme,
+    ) -> cosmic::app::Task<Message> {
+        let Some(id) = self.core.main_window_id() else {
+            return Task::none();
+        };
+        let palette = crate::theme::SoundcorePalette::from_theme(theme);
+        let is_dark = palette.is_dark;
+        let caption = colorref(palette.background);
+        let text = colorref(palette.text_primary);
+        let border = colorref(palette.surface_card);
+
+        cosmic::iced::window::run_with_handle(id, move |handle| {
+            use cosmic::iced::window::raw_window_handle::RawWindowHandle;
+            use windows::Win32::{
+                Foundation::HWND,
+                Graphics::Dwm::{
+                    DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
+                    DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
+                },
+            };
+
+            if let RawWindowHandle::Win32(win32) = handle.as_raw() {
+                let hwnd = HWND(win32.hwnd.get() as *mut core::ffi::c_void);
+                let dark_mode: i32 = i32::from(is_dark);
+                unsafe {
+                    let _ = DwmSetWindowAttribute(
+                        hwnd,
+                        DWMWA_USE_IMMERSIVE_DARK_MODE,
+                        std::ptr::from_ref(&dark_mode).cast(),
+                        std::mem::size_of::<i32>() as u32,
+                    );
+                    let _ = DwmSetWindowAttribute(
+                        hwnd,
+                        DWMWA_CAPTION_COLOR,
+                        std::ptr::from_ref(&caption).cast(),
+                        std::mem::size_of::<u32>() as u32,
+                    );
+                    let _ = DwmSetWindowAttribute(
+                        hwnd,
+                        DWMWA_TEXT_COLOR,
+                        std::ptr::from_ref(&text).cast(),
+                        std::mem::size_of::<u32>() as u32,
+                    );
+                    let _ = DwmSetWindowAttribute(
+                        hwnd,
+                        DWMWA_BORDER_COLOR,
+                        std::ptr::from_ref(&border).cast(),
+                        std::mem::size_of::<u32>() as u32,
+                    );
+                }
+            }
+            Message::None
+        })
+        .map(Into::into)
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    fn apply_windows_titlebar_style_for(
+        &self,
+        _theme: &cosmic::Theme,
+    ) -> cosmic::app::Task<Message> {
+        Task::none()
     }
 
     pub fn update_title(&mut self) -> cosmic::app::Task<Message> {
@@ -921,6 +1003,15 @@ impl AppModel {
     ) -> cosmic::app::Task<Message> {
         match action {
             add_device::Action::None => cosmic::app::Task::none(),
+            add_device::Action::Back => Task::done(Message::BackToDeviceSelection.into()),
+            add_device::Action::OpenSettings => {
+                self.toggle_settings();
+                Task::none()
+            }
+            add_device::Action::OpenAbout => {
+                self.toggle_about();
+                Task::none()
+            }
             add_device::Action::Task(task) => task.map(Message::AddDeviceScreen).map(Into::into),
             add_device::Action::AddDevice(paired_device) => {
                 let database = self.session.clone();
@@ -959,6 +1050,14 @@ impl AppModel {
             device_settings::Action::SwitchDevice => {
                 Task::done(Message::BackToDeviceSelection.into())
             }
+            device_settings::Action::OpenSettings => {
+                self.toggle_settings();
+                Task::none()
+            }
+            device_settings::Action::OpenAbout => {
+                self.toggle_about();
+                Task::none()
+            }
             device_settings::Action::Disconnect => {
                 self.active_device = None;
                 self.sync_context_drawer();
@@ -969,6 +1068,15 @@ impl AppModel {
                 }
             }
         }
+    }
+
+    fn toggle_about(&mut self) {
+        if matches!(self.context_drawer_screen, Some(ContextDrawerScreen::About)) {
+            self.context_drawer_screen = None;
+        } else {
+            self.context_drawer_screen = Some(ContextDrawerScreen::About);
+        }
+        self.sync_context_drawer();
     }
 
     fn toggle_settings(&mut self) {
@@ -982,6 +1090,14 @@ impl AppModel {
         }
         self.sync_context_drawer();
     }
+}
+
+#[cfg(target_os = "windows")]
+fn colorref(c: cosmic::iced::Color) -> u32 {
+    let r = (c.r.clamp(0.0, 1.0) * 255.0).round() as u32;
+    let g = (c.g.clamp(0.0, 1.0) * 255.0).round() as u32;
+    let b = (c.b.clamp(0.0, 1.0) * 255.0).round() as u32;
+    r | (g << 8) | (b << 16)
 }
 
 fn key_binds() -> HashMap<KeyBind, KeyBindAction> {

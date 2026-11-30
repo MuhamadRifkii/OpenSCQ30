@@ -401,6 +401,7 @@ impl SoundcoreUiState {
         settings: &'a HashMap<SettingId, SettingUiState>,
         quick_presets_model: &'a QuickPresetsModel,
         has_quick_presets: bool,
+        inline_app_controls: bool,
     ) -> Element<'a, DeviceMessage> {
         widget::responsive(move |size: Size| {
             let content = self.render_active_route(
@@ -420,6 +421,7 @@ impl SoundcoreUiState {
                         settings,
                         self.route,
                         has_quick_presets,
+                        inline_app_controls,
                     ),
                     widget::container(content)
                         .width(Length::Fill)
@@ -432,7 +434,12 @@ impl SoundcoreUiState {
                 .into()
             } else {
                 widget::column![
-                    sidebar::compact_top_nav(settings, self.route, has_quick_presets),
+                    sidebar::compact_top_nav(
+                        settings,
+                        self.route,
+                        has_quick_presets,
+                        inline_app_controls,
+                    ),
                     widget::container(content)
                         .width(Length::Fill)
                         .height(Length::Fill),

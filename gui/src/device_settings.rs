@@ -58,6 +58,8 @@ pub enum Message {
     AskConfirmImportString(SettingId, String),
     ConfirmImportString,
     SwitchDevice,
+    OpenSettings,
+    OpenAbout,
     Disconnect,
     SetTimeTwelveHour(SettingId, String),
     SetTimeMinute(SettingId, String),
@@ -85,6 +87,8 @@ pub enum Action {
     FocusTextInput(widget::Id),
     None,
     SwitchDevice,
+    OpenSettings,
+    OpenAbout,
     Disconnect,
 }
 
@@ -629,7 +633,7 @@ impl DeviceSettingsModel {
             })
     }
 
-    pub fn view(&self) -> Element<'_, Message> {
+    pub fn view(&self, inline_app_controls: bool) -> Element<'_, Message> {
         if self.is_soundcore_ui_active() && !self.soundcore.is_classic_view() {
             return self.soundcore.view(
                 self.device.model(),
@@ -637,6 +641,7 @@ impl DeviceSettingsModel {
                 &self.settings,
                 &self.quick_presets_model,
                 true,
+                inline_app_controls,
             );
         }
 
@@ -659,11 +664,72 @@ impl DeviceSettingsModel {
             };
 
         if self.is_soundcore_ui_active() && self.soundcore.is_classic_view() {
+            let mut header_row = widget::row![
+                widget::container(crate::soundcore::sound_effects::subpage_header(fl!(
+                    "all-settings-classic"
+                )))
+                .width(Length::Fill),
+            ]
+            .spacing(8)
+            .align_y(cosmic::iced::Alignment::Center);
+            if inline_app_controls {
+                header_row = header_row
+                    .push(
+                        widget::button::custom(crate::icons::tinted_secondary(
+                            crate::icons::settings(),
+                            18,
+                        ))
+                        .class(crate::theme::pill_button_style(false, false))
+                        .padding([8, 10])
+                        .on_press(Message::OpenSettings),
+                    )
+                    .push(
+                        widget::button::custom(crate::icons::tinted_secondary(
+                            crate::icons::help(),
+                            18,
+                        ))
+                        .class(crate::theme::pill_button_style(false, false))
+                        .padding([8, 10])
+                        .on_press(Message::OpenAbout),
+                    );
+            }
             widget::column![
-                widget::container(
-                    crate::soundcore::sound_effects::subpage_header(fl!("all-settings-classic")),
-                )
-                .padding([8, 12]),
+                widget::container(header_row).padding([8, 12]),
+                content,
+            ]
+            .into()
+        } else if inline_app_controls {
+            let top_bar = widget::row![
+                widget::button::custom(crate::icons::tinted_primary(
+                    crate::icons::arrow_back(),
+                    18
+                ))
+                .class(crate::theme::pill_button_style(false, false))
+                .padding([8, 10])
+                .on_press(Message::SwitchDevice),
+                widget::text::title3(&self.device_name)
+                    .font(cosmic::font::bold())
+                    .width(Length::Fill),
+                widget::button::custom(crate::icons::tinted_secondary(
+                    crate::icons::settings(),
+                    18
+                ))
+                .class(crate::theme::pill_button_style(false, false))
+                .padding([8, 10])
+                .on_press(Message::OpenSettings),
+                widget::button::custom(crate::icons::tinted_secondary(
+                    crate::icons::help(),
+                    18
+                ))
+                .class(crate::theme::pill_button_style(false, false))
+                .padding([8, 10])
+                .on_press(Message::OpenAbout),
+            ]
+            .spacing(8)
+            .align_y(cosmic::iced::Alignment::Center);
+
+            widget::column![
+                widget::container(top_bar).padding([8, 12]),
                 content,
             ]
             .into()
@@ -1163,6 +1229,8 @@ impl DeviceSettingsModel {
                 throttle::Action::None => Action::None,
             },
             Message::SwitchDevice => Action::SwitchDevice,
+            Message::OpenSettings => Action::OpenSettings,
+            Message::OpenAbout => Action::OpenAbout,
             Message::Disconnect => {
                 let _ = self.soundcore.on_disconnect_cleanup();
                 Action::Disconnect

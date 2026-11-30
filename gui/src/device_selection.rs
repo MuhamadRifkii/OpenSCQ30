@@ -30,6 +30,8 @@ pub enum Message {
     CancelConnect,
     RemoveDevice(usize),
     AddDevice,
+    OpenSettings,
+    OpenAbout,
     SetPairedDevices(Vec<PairedDevice>),
     Warning(String),
 }
@@ -39,6 +41,8 @@ pub enum Action {
     CancelConnect,
     RemoveDevice(PairedDevice),
     AddDevice,
+    OpenSettings,
+    OpenAbout,
     None,
     Warning(String),
 }
@@ -68,6 +72,7 @@ impl DeviceSelectionModel {
         active_mac: Option<MacAddr6>,
         active_battery: Option<BatterySummary>,
         connecting_mac: Option<MacAddr6>,
+        inline_app_controls: bool,
     ) -> Element<'a, Message> {
         widget::responsive(move |size: Size| {
             let add_btn = widget::button::custom(
@@ -84,6 +89,28 @@ impl DeviceSelectionModel {
             .padding([10, 18])
             .on_press(Message::AddDevice);
 
+            let mut trailing = widget::row::with_capacity(3).spacing(8).align_y(Alignment::Center);
+            if inline_app_controls {
+                trailing = trailing
+                    .push(widget::tooltip(
+                        widget::button::custom(icons::tinted_secondary(icons::settings(), 18))
+                            .class(pill_button_style(false, false))
+                            .padding([9, 10])
+                            .on_press(Message::OpenSettings),
+                        widget::text::caption(fl!("settings")),
+                        widget::tooltip::Position::Bottom,
+                    ))
+                    .push(widget::tooltip(
+                        widget::button::custom(icons::tinted_secondary(icons::help(), 18))
+                            .class(pill_button_style(false, false))
+                            .padding([9, 10])
+                            .on_press(Message::OpenAbout),
+                        widget::text::caption(fl!("about")),
+                        widget::tooltip::Position::Bottom,
+                    ));
+            }
+            trailing = trailing.push(add_btn);
+
             let header = widget::row![
                 widget::column![
                     widget::text::title2(fl!("my-devices")).font(cosmic::font::bold()),
@@ -94,7 +121,7 @@ impl DeviceSelectionModel {
                 ]
                 .spacing(2)
                 .width(Length::Fill),
-                add_btn,
+                trailing,
             ]
             .spacing(12)
             .align_y(Alignment::Center)
@@ -176,6 +203,8 @@ impl DeviceSelectionModel {
                 }
             }
             Message::AddDevice => return Action::AddDevice,
+            Message::OpenSettings => return Action::OpenSettings,
+            Message::OpenAbout => return Action::OpenAbout,
             Message::SetPairedDevices(paired_devices) => self.paired_devices = paired_devices,
             Message::Warning(message) => return Action::Warning(message),
         }

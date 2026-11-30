@@ -78,6 +78,9 @@ pub enum Message {
     SetModelFilter(ModelFilter),
     SelectModel(DeviceModel, bool),
     BackToModels,
+    BackToDevices,
+    OpenSettings,
+    OpenAbout,
     SelectDevice(usize, bool),
     SetDeviceList(Vec<ConnectionDescriptor>, bool),
     SetDeviceNameSearchQuery(String),
@@ -86,6 +89,9 @@ pub enum Message {
 
 pub enum Action {
     None,
+    Back,
+    OpenSettings,
+    OpenAbout,
     Task(Task<Message>),
     AddDevice(PairedDevice),
     FocusTextInput(cosmic::widget::Id),
@@ -110,15 +116,20 @@ impl AddDeviceModel {
         }
     }
 
-    pub fn view(&self) -> Element<'_, Message> {
+    pub fn view(&self, inline_app_controls: bool) -> Element<'_, Message> {
         match &self.stage {
-            Stage::ModelSelection(ui_model) => Self::device_model_selection(ui_model),
-            Stage::SelectDevice(ui_model) => Self::select_device(ui_model),
-            Stage::Error(message) => Self::error(message),
+            Stage::ModelSelection(ui_model) => {
+                Self::device_model_selection(ui_model, inline_app_controls)
+            }
+            Stage::SelectDevice(ui_model) => Self::select_device(ui_model, inline_app_controls),
+            Stage::Error(message) => Self::error(message, inline_app_controls),
         }
     }
 
-    fn device_model_selection(ui_model: &ModelSelectionModel) -> Element<'_, Message> {
+    fn device_model_selection(
+        ui_model: &ModelSelectionModel,
+        inline_app_controls: bool,
+    ) -> Element<'_, Message> {
         widget::responsive(move |size: Size| {
             let search_query_lowercase = ui_model.search_query.to_lowercase();
 
@@ -210,22 +221,44 @@ impl AddDeviceModel {
                 grid = grid.push(row);
             }
 
+            let mut header = widget::row::with_capacity(4)
+                .push_maybe(inline_app_controls.then(|| {
+                    widget::tooltip(
+                        widget::button::custom(icons::tinted_primary(icons::arrow_back(), 18))
+                            .class(transparent_row_button_style(14.0))
+                            .padding([8, 10])
+                            .on_press(Message::BackToDevices),
+                        widget::text::caption(fl!("back")),
+                        widget::tooltip::Position::Bottom,
+                    )
+                }))
+                .push(
+                    widget::text::title2(fl!("select-device-model"))
+                        .font(cosmic::font::bold())
+                        .width(Length::Fill),
+                )
+                .spacing(10)
+                .align_y(Alignment::Center);
+
+            if inline_app_controls {
+                header = header.push(inline_settings_about_row());
+            }
+
             desktop_page(
-                widget::column![
-                    widget::text::title2(fl!("select-device-model")).font(cosmic::font::bold()),
-                    top_controls,
-                    grid,
-                ]
-                .spacing(14)
-                .padding([4, 0]),
+                widget::column![header, top_controls, grid]
+                    .spacing(14)
+                    .padding([4, 0]),
             )
         })
         .into()
     }
 
-    fn select_device(ui_model: &SelectDeviceModel) -> Element<'_, Message> {
+    fn select_device(
+        ui_model: &SelectDeviceModel,
+        inline_app_controls: bool,
+    ) -> Element<'_, Message> {
         widget::responsive(move |size: Size| {
-            let header = widget::row![
+            let mut header = widget::row![
                 widget::tooltip(
                     widget::button::custom(icons::tinted_primary(icons::arrow_back(), 18))
                         .class(transparent_row_button_style(14.0))
@@ -244,6 +277,10 @@ impl AddDeviceModel {
             ]
             .spacing(10)
             .align_y(Alignment::Center);
+
+            if inline_app_controls {
+                header = header.push(inline_settings_about_row());
+            }
 
             let search_input = widget::search_input(fl!("device-name"), &ui_model.search_query)
                 .id(ui_model.search_widget_id.clone())
@@ -370,19 +407,35 @@ impl AddDeviceModel {
         .into()
     }
 
-    fn error(message: &str) -> Element<'_, Message> {
+    fn error(message: &str, inline_app_controls: bool) -> Element<'_, Message> {
+        let mut header = widget::row::with_capacity(3)
+            .push_maybe(inline_app_controls.then(|| {
+                widget::button::custom(icons::tinted_primary(icons::arrow_back(), 18))
+                    .class(transparent_row_button_style(14.0))
+                    .padding([8, 10])
+                    .on_press(Message::BackToDevices)
+            }))
+            .push(
+                widget::text::title2(fl!("error-loading-devices"))
+                    .font(cosmic::font::bold())
+                    .width(Length::Fill),
+            )
+            .spacing(10)
+            .align_y(Alignment::Center);
+        if inline_app_controls {
+            header = header.push(inline_settings_about_row());
+        }
         desktop_page(soundcore_card(
-            widget::column![
-                widget::text::title2(fl!("error-loading-devices")).font(cosmic::font::bold()),
-                widget::text::monotext(message),
-            ]
-            .spacing(10),
+            widget::column![header, widget::text::monotext(message)].spacing(10),
         ))
     }
 
     #[must_use]
     pub fn update(&mut self, message: Message) -> Action {
         match message {
+            Message::BackToDevices => return Action::Back,
+            Message::OpenSettings => return Action::OpenSettings,
+            Message::OpenAbout => return Action::OpenAbout,
             Message::SetDeviceModelSearchQuery(query) => {
                 if let Stage::ModelSelection(ref mut ui_model) = self.stage {
                     ui_model.search_query = query;
@@ -499,6 +552,30 @@ impl AddDeviceModel {
             },
         }
     }
+}
+
+fn inline_settings_about_row<'a>() -> Element<'a, Message> {
+    widget::row![
+        widget::tooltip(
+            widget::button::custom(icons::tinted_secondary(icons::settings(), 18))
+                .class(pill_button_style(false, false))
+                .padding([8, 10])
+                .on_press(Message::OpenSettings),
+            widget::text::caption(fl!("settings")),
+            widget::tooltip::Position::Bottom,
+        ),
+        widget::tooltip(
+            widget::button::custom(icons::tinted_secondary(icons::help(), 18))
+                .class(pill_button_style(false, false))
+                .padding([8, 10])
+                .on_press(Message::OpenAbout),
+            widget::text::caption(fl!("about")),
+            widget::tooltip::Position::Bottom,
+        ),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center)
+    .into()
 }
 
 fn filter_chip<'a>(
