@@ -74,9 +74,7 @@ pub fn get_optional_select(
     id: SettingId,
 ) -> Option<(&settings::Select, Option<&Cow<'static, str>>)> {
     match &settings.get(&id)?.variant_state {
-        SettingVariantUiState::OptionalSelect { setting, value } => {
-            Some((setting, value.as_ref()))
-        }
+        SettingVariantUiState::OptionalSelect { setting, value } => Some((setting, value.as_ref())),
         _ => None,
     }
 }

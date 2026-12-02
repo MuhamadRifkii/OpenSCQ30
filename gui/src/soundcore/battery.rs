@@ -1,8 +1,7 @@
 use cosmic::{
     Element, Theme,
     iced::{
-        self, Alignment, Background, Border, Length, Point, Rectangle,
-        alignment::Vertical,
+        self, Alignment, Background, Border, Length, Point, Rectangle, alignment::Vertical,
         core::text::Alignment as TextAlignment,
     },
     theme, widget,

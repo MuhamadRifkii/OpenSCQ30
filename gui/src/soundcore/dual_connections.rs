@@ -37,10 +37,7 @@ pub fn view<'a>(
                     .font(cosmic::font::semibold())
                     .width(Length::Fill),
                 widget::toggler(dual_enabled).on_toggle(|enabled| {
-                    DeviceMessage::SetSetting(
-                        SettingId::DualConnections,
-                        Value::Bool(enabled),
-                    )
+                    DeviceMessage::SetSetting(SettingId::DualConnections, Value::Bool(enabled))
                 }),
             ]
             .spacing(12)
@@ -82,11 +79,8 @@ pub fn view<'a>(
                 if idx > 0 {
                     cur_col = cur_col.push(soundcore_divider());
                 }
-                let next_values: Vec<Cow<'static, str>> = active_macs
-                    .iter()
-                    .filter(|m| *m != mac)
-                    .cloned()
-                    .collect();
+                let next_values: Vec<Cow<'static, str>> =
+                    active_macs.iter().filter(|m| *m != mac).cloned().collect();
 
                 cur_col = cur_col.push(
                     widget::container(
@@ -132,8 +126,8 @@ pub fn view<'a>(
             )
             .padding([10, 16, 4, 16]);
 
-            let mut hist_col = widget::column::with_capacity(history_devices.len() * 2 + 1)
-                .push(hist_header);
+            let mut hist_col =
+                widget::column::with_capacity(history_devices.len() * 2 + 1).push(hist_header);
             for (idx, (mac, name)) in history_devices.iter().enumerate() {
                 if idx > 0 {
                     hist_col = hist_col.push(soundcore_divider());
@@ -144,14 +138,12 @@ pub fn view<'a>(
                 next_values.push(mac.clone());
 
                 let trailing: Element<'a, DeviceMessage> = if manage_history {
-                    widget::button::custom(
-                        widget::text::body(fl!("remove")).size(13).class(theme::Text::Custom(
-                            |_| cosmic::iced::widget::text::Style {
-                                color: Some(SOUNDCORE_CORAL),
-                                ..Default::default()
-                            },
-                        )),
-                    )
+                    widget::button::custom(widget::text::body(fl!("remove")).size(13).class(
+                        theme::Text::Custom(|_| cosmic::iced::widget::text::Style {
+                            color: Some(SOUNDCORE_CORAL),
+                            ..Default::default()
+                        }),
+                    ))
                     .class(transparent_row_button_style(10.0))
                     .padding([6, 10])
                     .on_press(DeviceMessage::Soundcore(
@@ -203,9 +195,15 @@ pub fn view<'a>(
             .class(theme::Container::custom(|theme| {
                 let p = SoundcorePalette::from_theme(theme);
                 widget::container::Style {
-                    background: Some(Background::Color(Color { a: 0.14, ..p.accent })),
+                    background: Some(Background::Color(Color {
+                        a: 0.14,
+                        ..p.accent
+                    })),
                     border: Border {
-                        color: Color { a: 0.35, ..p.accent },
+                        color: Color {
+                            a: 0.35,
+                            ..p.accent
+                        },
                         width: 1.0,
                         radius: 14.0.into(),
                     },
@@ -266,9 +264,5 @@ pub fn view<'a>(
             .into()
     };
 
-    desktop_page(
-        widget::column![header, body]
-            .spacing(14)
-            .padding([4, 0]),
-    )
+    desktop_page(widget::column![header, body].spacing(14).padding([4, 0]))
 }

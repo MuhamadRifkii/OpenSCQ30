@@ -7,9 +7,7 @@ use cosmic::{
         palette::{Srgb, Srgba},
     },
     iced::{
-        self, Alignment, Background, Color, Length, Radians, Shadow,
-        core::Border,
-        gradient::Linear,
+        self, Alignment, Background, Color, Length, Radians, Shadow, core::Border, gradient::Linear,
     },
     theme, widget,
 };
@@ -187,7 +185,13 @@ pub fn card_button_style(radius: f32) -> widget::button::ButtonClass {
                 background: Some(Background::Color(p.surface_card)),
                 overlay: None,
                 border_radius: radius.into(),
-                border_width: if focused { 1.5 } else if p.is_dark { 0.5 } else { 1.0 },
+                border_width: if focused {
+                    1.5
+                } else if p.is_dark {
+                    0.5
+                } else {
+                    1.0
+                },
                 border_color: if focused { p.accent } else { p.divider },
                 outline_width: 0.0,
                 outline_color: Color::TRANSPARENT,
@@ -253,7 +257,11 @@ pub fn transparent_row_button_style(radius: f32) -> widget::button::ButtonClass 
                 overlay: None,
                 border_radius: radius.into(),
                 border_width: if focused { 1.0 } else { 0.0 },
-                border_color: if focused { p.accent } else { Color::TRANSPARENT },
+                border_color: if focused {
+                    p.accent
+                } else {
+                    Color::TRANSPARENT
+                },
                 outline_width: 0.0,
                 outline_color: Color::TRANSPARENT,
                 icon_color: Some(p.text_primary),
@@ -322,7 +330,11 @@ pub fn pill_button_style(selected: bool, gradient_active: bool) -> widget::butto
             } else {
                 Background::Color(p.surface_pill)
             };
-            let fg = if selected { p.on_accent } else { p.text_primary };
+            let fg = if selected {
+                p.on_accent
+            } else {
+                p.text_primary
+            };
             widget::button::Style {
                 shadow_offset: iced::Vector::new(0.0, 0.0),
                 background: Some(bg),
@@ -363,7 +375,11 @@ pub fn pill_button_style(selected: bool, gradient_active: bool) -> widget::butto
             } else {
                 Background::Color(p.surface_card_hover)
             };
-            let fg = if selected { p.on_accent } else { p.text_primary };
+            let fg = if selected {
+                p.on_accent
+            } else {
+                p.text_primary
+            };
             widget::button::Style {
                 shadow_offset: iced::Vector::new(0.0, 0.0),
                 background: Some(bg),
@@ -379,8 +395,16 @@ pub fn pill_button_style(selected: bool, gradient_active: bool) -> widget::butto
         }),
         pressed: Box::new(move |_focused, theme| {
             let p = SoundcorePalette::from_theme(theme);
-            let bg = if selected { p.accent } else { p.surface_elevated };
-            let fg = if selected { p.on_accent } else { p.text_primary };
+            let bg = if selected {
+                p.accent
+            } else {
+                p.surface_elevated
+            };
+            let fg = if selected {
+                p.on_accent
+            } else {
+                p.text_primary
+            };
             widget::button::Style {
                 shadow_offset: iced::Vector::new(0.0, 0.0),
                 background: Some(Background::Color(bg)),
@@ -436,10 +460,7 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for RadioIndicatorCa
         let radius = (bounds.width.min(bounds.height) / 2.0) - 1.5;
 
         if self.selected {
-            frame.fill(
-                &widget::canvas::Path::circle(center, radius),
-                p.accent,
-            );
+            frame.fill(&widget::canvas::Path::circle(center, radius), p.accent);
             frame.fill(
                 &widget::canvas::Path::circle(center, radius * 0.45),
                 p.on_accent,
@@ -538,15 +559,11 @@ pub fn accent_text<'a>(
         }))
 }
 
-pub fn centered_page<'a, M: 'a>(
-    content: impl Into<Element<'a, M>>,
-) -> Element<'a, M> {
+pub fn centered_page<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> Element<'a, M> {
     desktop_page(content)
 }
 
-pub fn desktop_page<'a, M: 'a>(
-    content: impl Into<Element<'a, M>>,
-) -> Element<'a, M> {
+pub fn desktop_page<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> Element<'a, M> {
     widget::scrollable(
         widget::container(
             widget::container(content)
@@ -599,7 +616,10 @@ pub fn sidebar_button_style(selected: bool) -> widget::button::ButtonClass {
         active: Box::new(move |focused, theme| {
             let p = SoundcorePalette::from_theme(theme);
             let bg = if selected {
-                Some(Background::Color(Color { a: 0.16, ..p.accent }))
+                Some(Background::Color(Color {
+                    a: 0.16,
+                    ..p.accent
+                }))
             } else {
                 None
             };
@@ -619,7 +639,10 @@ pub fn sidebar_button_style(selected: bool) -> widget::button::ButtonClass {
                 border_color: if focused {
                     p.accent
                 } else if selected {
-                    Color { a: 0.35, ..p.accent }
+                    Color {
+                        a: 0.35,
+                        ..p.accent
+                    }
                 } else {
                     Color::TRANSPARENT
                 },
@@ -647,7 +670,10 @@ pub fn sidebar_button_style(selected: bool) -> widget::button::ButtonClass {
         hovered: Box::new(move |_focused, theme| {
             let p = SoundcorePalette::from_theme(theme);
             let bg = if selected {
-                Color { a: 0.22, ..p.accent }
+                Color {
+                    a: 0.22,
+                    ..p.accent
+                }
             } else {
                 p.surface_card_hover
             };
@@ -659,7 +685,10 @@ pub fn sidebar_button_style(selected: bool) -> widget::button::ButtonClass {
                 border_radius: 12.0.into(),
                 border_width: if selected { 1.0 } else { 0.0 },
                 border_color: if selected {
-                    Color { a: 0.45, ..p.accent }
+                    Color {
+                        a: 0.45,
+                        ..p.accent
+                    }
                 } else {
                     Color::TRANSPARENT
                 },
@@ -694,7 +723,10 @@ pub fn eq_fader_slider_style(read_only: bool) -> theme::style::iced::Slider {
     let build = move |theme: &Theme, hovered: bool, dragging: bool| -> Style {
         let p = SoundcorePalette::from_theme(theme);
         let active_track = if read_only {
-            Color { a: 0.45, ..p.text_secondary }
+            Color {
+                a: 0.45,
+                ..p.text_secondary
+            }
         } else {
             p.accent
         };
@@ -706,7 +738,10 @@ pub fn eq_fader_slider_style(read_only: bool) -> theme::style::iced::Slider {
             p.accent
         };
         let border_color = if !read_only && (hovered || dragging) {
-            Color { a: 0.35, ..p.accent }
+            Color {
+                a: 0.35,
+                ..p.accent
+            }
         } else {
             p.divider
         };

@@ -11,11 +11,7 @@ fn svg_handle(bytes: &'static [u8]) -> Handle {
     widget::icon::from_svg_bytes(bytes).symbolic(true)
 }
 
-fn tinted_icon<'a, M: 'a>(
-    handle: Handle,
-    size: u16,
-    use_secondary: bool,
-) -> Element<'a, M> {
+fn tinted_icon<'a, M: 'a>(handle: Handle, size: u16, use_secondary: bool) -> Element<'a, M> {
     widget::icon::icon(handle)
         .size(size)
         .class(theme::Svg::custom(move |theme: &Theme| {
@@ -64,10 +60,8 @@ pub fn tinted_secondary<'a, M: 'a>(handle: Handle, size: u16) -> Element<'a, M> 
 }
 
 pub fn openscq30() -> Handle {
-    widget::icon::from_svg_bytes(include_bytes!(
-        "../resources/com.oppzippy.OpenSCQ30.svg"
-    ))
-    .symbolic(false)
+    widget::icon::from_svg_bytes(include_bytes!("../resources/com.oppzippy.OpenSCQ30.svg"))
+        .symbolic(false)
 }
 
 pub fn arrow_back() -> Handle {

@@ -145,8 +145,7 @@ where
         );
         self.state_modifiers
             .push(Box::new(LimitHighVolumeStateModifier::new(
-                packet_io,
-                live_state,
+                packet_io, live_state,
             )));
     }
 }

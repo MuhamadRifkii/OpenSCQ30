@@ -46,7 +46,10 @@ where
         set_enabled(&self.packet_io, state_sender, target_state).await?;
         forget_removed_devices(&self.packet_io, state_sender, target_state).await?;
         set_connected_devices(&self.packet_io, state_sender, target_state).await?;
-        if self.connect_new_device_pending.swap(false, Ordering::SeqCst) {
+        if self
+            .connect_new_device_pending
+            .swap(false, Ordering::SeqCst)
+        {
             self.packet_io
                 .send_with_response(&packet::outbound::dual_connections_enter_pairing_mode())
                 .await?;

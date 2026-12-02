@@ -89,7 +89,9 @@ impl DeviceSelectionModel {
             .padding([10, 18])
             .on_press(Message::AddDevice);
 
-            let mut trailing = widget::row::with_capacity(3).spacing(8).align_y(Alignment::Center);
+            let mut trailing = widget::row::with_capacity(3)
+                .spacing(8)
+                .align_y(Alignment::Center);
             if inline_app_controls {
                 trailing = trailing
                     .push(widget::tooltip(
@@ -127,9 +129,7 @@ impl DeviceSelectionModel {
             .align_y(Alignment::Center)
             .width(Length::Fill);
 
-            let mut col = widget::column::with_capacity(3)
-                .push(header)
-                .spacing(18);
+            let mut col = widget::column::with_capacity(3).push(header).spacing(18);
 
             if self.paired_devices.is_empty() {
                 col = col.push(soundcore_card(
@@ -152,10 +152,9 @@ impl DeviceSelectionModel {
                 } else {
                     1
                 };
-                let mut grid = widget::column::with_capacity(
-                    self.paired_devices.len().div_ceil(columns),
-                )
-                .spacing(14);
+                let mut grid =
+                    widget::column::with_capacity(self.paired_devices.len().div_ceil(columns))
+                        .spacing(14);
 
                 for (chunk_idx, chunk) in self.paired_devices.chunks(columns).enumerate() {
                     let mut row = widget::row::with_capacity(columns).spacing(14);

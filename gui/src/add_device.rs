@@ -140,11 +140,7 @@ impl AddDeviceModel {
                     ModelFilter::Headphones,
                     ui_model.filter,
                 ),
-                filter_chip(
-                    fl!("filter-earbuds"),
-                    ModelFilter::Earbuds,
-                    ui_model.filter,
-                ),
+                filter_chip(fl!("filter-earbuds"), ModelFilter::Earbuds, ui_model.filter,),
                 filter_chip(
                     fl!("filter-speakers"),
                     ModelFilter::Speakers,
@@ -193,7 +189,8 @@ impl AddDeviceModel {
                 1
             };
 
-            let mut grid = widget::column::with_capacity(models.len().div_ceil(columns)).spacing(10);
+            let mut grid =
+                widget::column::with_capacity(models.len().div_ceil(columns)).spacing(10);
             for chunk in models.chunks(columns) {
                 let mut row = widget::row::with_capacity(columns).spacing(10);
                 for &device_model in chunk {
@@ -268,12 +265,9 @@ impl AddDeviceModel {
                     widget::tooltip::Position::Bottom,
                 ),
                 artwork::compact_device_artwork(Some(ui_model.device_model), 38.0),
-                widget::text::title2(fl!(
-                    "select-your",
-                    name = ui_model.device_model.translate()
-                ))
-                .font(cosmic::font::bold())
-                .width(Length::Fill),
+                widget::text::title2(fl!("select-your", name = ui_model.device_model.translate()))
+                    .font(cosmic::font::bold())
+                    .width(Length::Fill),
             ]
             .spacing(10)
             .align_y(Alignment::Center);

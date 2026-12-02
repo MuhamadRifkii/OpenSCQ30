@@ -194,7 +194,10 @@ fn draw_earbud(
     let stem = widget::canvas::Path::new(|b| {
         b.move_to(Point::new(stem_top.x, stem_top.y));
         b.line_to(Point::new(stem_top.x + stem_w, stem_top.y));
-        b.line_to(Point::new(stem_top.x + stem_w + stem_tilt, stem_top.y + stem_h));
+        b.line_to(Point::new(
+            stem_top.x + stem_w + stem_tilt,
+            stem_top.y + stem_h,
+        ));
         b.bezier_curve_to(
             Point::new(
                 stem_top.x + stem_w * 0.8 + stem_tilt,
@@ -232,7 +235,13 @@ fn draw_earbud(
         ),
         head_r * 0.42,
     );
-    frame.fill(&sheen, Color { a: 0.22, ..highlight });
+    frame.fill(
+        &sheen,
+        Color {
+            a: 0.22,
+            ..highlight
+        },
+    );
 
     if !compact {
         let line = widget::canvas::Path::line(
@@ -251,7 +260,10 @@ fn draw_earbud(
     frame.stroke(
         &ring,
         widget::canvas::Stroke::default()
-            .with_color(Color { a: 0.55, ..highlight })
+            .with_color(Color {
+                a: 0.55,
+                ..highlight
+            })
             .with_width(1.2),
     );
 
@@ -300,7 +312,10 @@ fn draw_over_ear(
 
     // Top inner headband cushion highlight
     let inner_pad = widget::canvas::Path::new(|b| {
-        b.move_to(Point::new(center.x - arch_r * 0.55, center.y - arch_r * 0.69));
+        b.move_to(Point::new(
+            center.x - arch_r * 0.55,
+            center.y - arch_r * 0.69,
+        ));
         b.bezier_curve_to(
             Point::new(center.x - arch_r * 0.2, center.y - arch_r * 0.85),
             Point::new(center.x + arch_r * 0.2, center.y - arch_r * 0.85),

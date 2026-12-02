@@ -73,9 +73,15 @@ pub fn studio_panel<'a>(
             .class(theme::Container::custom(|theme| {
                 let p = SoundcorePalette::from_theme(theme);
                 widget::container::Style {
-                    background: Some(Background::Color(Color { a: 0.14, ..p.accent })),
+                    background: Some(Background::Color(Color {
+                        a: 0.14,
+                        ..p.accent
+                    })),
                     border: Border {
-                        color: Color { a: 0.35, ..p.accent },
+                        color: Color {
+                            a: 0.35,
+                            ..p.accent
+                        },
                         width: 1.0,
                         radius: 10.0.into(),
                     },
@@ -87,7 +93,9 @@ pub fn studio_panel<'a>(
                 widget::button::custom(widget::text::body(fl!("flat-reset")).size(12.5))
                     .class(pill_button_style(false, false))
                     .padding([7, 12])
-                    .on_press(DeviceMessage::Soundcore(SoundcoreMessage::ResetCustomEqFlat))
+                    .on_press(DeviceMessage::Soundcore(
+                        SoundcoreMessage::ResetCustomEqFlat,
+                    ))
             }),
         ]
         .spacing(10)
@@ -143,14 +151,11 @@ pub fn studio_panel<'a>(
                 widget::tooltip::Position::Top,
             );
 
-            let band_col = widget::column![
-                db_label,
-                fader_with_tooltip,
-                secondary_text(hz_str, 11.5),
-            ]
-            .spacing(8)
-            .align_x(Alignment::Center)
-            .width(Length::Fill);
+            let band_col =
+                widget::column![db_label, fader_with_tooltip, secondary_text(hz_str, 11.5),]
+                    .spacing(8)
+                    .align_x(Alignment::Center)
+                    .width(Length::Fill);
 
             faders = faders.push(band_col);
         }
@@ -199,8 +204,8 @@ pub fn custom_profiles_card<'a>(
     if let Some((select, selected_value)) =
         get_modifiable_select(settings, SettingId::CustomEqualizerProfile)
     {
-        let selected_idx = selected_value
-            .and_then(|val| select.options.iter().position(|opt| opt == val));
+        let selected_idx =
+            selected_value.and_then(|val| select.options.iter().position(|opt| opt == val));
         let has_selected = selected_value.is_some();
 
         let dropdown = widget::dropdown(&select.localized_options, selected_idx, |idx| {

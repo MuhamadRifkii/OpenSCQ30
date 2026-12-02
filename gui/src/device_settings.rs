@@ -492,10 +492,8 @@ impl DeviceSettingsModel {
     pub fn stop_background_monitoring(&mut self) -> Task<Message> {
         let mut cleanup = self.soundcore.on_disconnect_cleanup();
         if cleanup.is_empty()
-            && helpers::get_toggle(
-                &self.settings,
-                SettingId::LimitHighVolumeDecibelMonitoring,
-            ) == Some(true)
+            && helpers::get_toggle(&self.settings, SettingId::LimitHighVolumeDecibelMonitoring)
+                == Some(true)
         {
             cleanup.push((
                 SettingId::LimitHighVolumeDecibelMonitoring,
@@ -693,11 +691,7 @@ impl DeviceSettingsModel {
                         .on_press(Message::OpenAbout),
                     );
             }
-            widget::column![
-                widget::container(header_row).padding([8, 12]),
-                content,
-            ]
-            .into()
+            widget::column![widget::container(header_row).padding([8, 12]), content,].into()
         } else if inline_app_controls {
             let top_bar = widget::row![
                 widget::button::custom(crate::icons::tinted_primary(
@@ -717,22 +711,15 @@ impl DeviceSettingsModel {
                 .class(crate::theme::pill_button_style(false, false))
                 .padding([8, 10])
                 .on_press(Message::OpenSettings),
-                widget::button::custom(crate::icons::tinted_secondary(
-                    crate::icons::help(),
-                    18
-                ))
-                .class(crate::theme::pill_button_style(false, false))
-                .padding([8, 10])
-                .on_press(Message::OpenAbout),
+                widget::button::custom(crate::icons::tinted_secondary(crate::icons::help(), 18))
+                    .class(crate::theme::pill_button_style(false, false))
+                    .padding([8, 10])
+                    .on_press(Message::OpenAbout),
             ]
             .spacing(8)
             .align_y(cosmic::iced::Alignment::Center);
 
-            widget::column![
-                widget::container(top_bar).padding([8, 12]),
-                content,
-            ]
-            .into()
+            widget::column![widget::container(top_bar).padding([8, 12]), content,].into()
         } else {
             content
         }

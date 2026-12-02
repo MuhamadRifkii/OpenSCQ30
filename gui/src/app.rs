@@ -340,12 +340,7 @@ impl Application for AppModel {
         ]
     }
 
-    fn on_window_resize(
-        &mut self,
-        id: cosmic::iced::window::Id,
-        width: f32,
-        height: f32,
-    ) {
+    fn on_window_resize(&mut self, id: cosmic::iced::window::Id, width: f32, height: f32) {
         if self
             .core
             .main_window_id()
@@ -380,38 +375,40 @@ impl Application for AppModel {
             .active_device
             .as_ref()
             .map(|d| d.paired_device.mac_address);
-        let active_battery = self.active_device.as_ref().map(|d| d.model.battery_summary());
+        let active_battery = self
+            .active_device
+            .as_ref()
+            .map(|d| d.model.battery_summary());
         let connecting_mac = self.connecting.as_ref().map(|c| c.mac_address);
         let inline_app_controls = !self.core.window.show_headerbar;
 
-        let body = widget::Column::with_capacity(2)
-            .push_maybe(
-                self.warnings.front().map(|message| {
+        let body =
+            widget::Column::with_capacity(2)
+                .push_maybe(self.warnings.front().map(|message| {
                     crate::warning::warning(message).on_close(Message::CloseWarning)
-                }),
-            )
-            .push(match &self.screen {
-                Screen::DeviceSelection(device_selection_model) => device_selection_model
-                    .view_with_status(
-                        active_mac,
-                        active_battery,
-                        connecting_mac,
-                        inline_app_controls,
-                    )
-                    .map(Message::DeviceSelectionScreen),
-                Screen::AddDevice(add_device_model) => add_device_model
-                    .view(inline_app_controls)
-                    .map(Message::AddDeviceScreen),
-                Screen::DeviceSettings => self
-                    .active_device
-                    .as_ref()
-                    .map(|d| {
-                        d.model
-                            .view(inline_app_controls)
-                            .map(Message::DeviceSettingsScreen)
-                    })
-                    .unwrap_or_else(|| widget::space().into()),
-            });
+                }))
+                .push(match &self.screen {
+                    Screen::DeviceSelection(device_selection_model) => device_selection_model
+                        .view_with_status(
+                            active_mac,
+                            active_battery,
+                            connecting_mac,
+                            inline_app_controls,
+                        )
+                        .map(Message::DeviceSelectionScreen),
+                    Screen::AddDevice(add_device_model) => add_device_model
+                        .view(inline_app_controls)
+                        .map(Message::AddDeviceScreen),
+                    Screen::DeviceSettings => self
+                        .active_device
+                        .as_ref()
+                        .map(|d| {
+                            d.model
+                                .view(inline_app_controls)
+                                .map(Message::DeviceSettingsScreen)
+                        })
+                        .unwrap_or_else(|| widget::space().into()),
+                });
 
         widget::toaster(&self.toasts, body)
     }

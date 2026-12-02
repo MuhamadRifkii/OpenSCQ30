@@ -23,9 +23,7 @@ use openscq30_lib::{
 };
 
 use crate::{
-    device_settings::{
-        Message as DeviceMessage, SettingUiState, quick_presets::QuickPresetsModel,
-    },
+    device_settings::{Message as DeviceMessage, SettingUiState, quick_presets::QuickPresetsModel},
     fl,
     soundcore::helpers::{
         get_equalizer, get_modifiable_select, get_multi_select_with_remove, get_preset_eq,
@@ -233,8 +231,7 @@ impl SoundcoreUiState {
                             SettingId::CustomEqualizerProfile,
                             Value::OptionalString(Some(target.clone())),
                         ));
-                    } else if get_preset_eq(settings, SettingId::PresetEqualizerProfile).is_some()
-                    {
+                    } else if get_preset_eq(settings, SettingId::PresetEqualizerProfile).is_some() {
                         settings_to_apply.push((
                             SettingId::PresetEqualizerProfile,
                             Value::OptionalString(None),
@@ -352,43 +349,34 @@ impl SoundcoreUiState {
             SoundcoreDialog::ResetControlsConfirm => widget::dialog()
                 .title(fl!("reset"))
                 .body(fl!("reset-controls-confirm"))
-                .primary_action(
-                    widget::button::destructive(fl!("reset")).on_press(
-                        DeviceMessage::Soundcore(SoundcoreMessage::ConfirmResetControls),
-                    ),
-                )
+                .primary_action(widget::button::destructive(fl!("reset")).on_press(
+                    DeviceMessage::Soundcore(SoundcoreMessage::ConfirmResetControls),
+                ))
                 .secondary_action(
-                    widget::button::text(fl!("cancel")).on_press(DeviceMessage::Soundcore(
-                        SoundcoreMessage::CancelDialog,
-                    )),
+                    widget::button::text(fl!("cancel"))
+                        .on_press(DeviceMessage::Soundcore(SoundcoreMessage::CancelDialog)),
                 )
                 .into(),
             SoundcoreDialog::RemoveDualDevice { name, .. } => widget::dialog()
                 .title(fl!("remove-item", name = name.as_str()))
                 .body(fl!("remove-item-confirm", name = name.as_str()))
-                .primary_action(
-                    widget::button::destructive(fl!("remove")).on_press(
-                        DeviceMessage::Soundcore(SoundcoreMessage::ConfirmRemoveDualDevice),
-                    ),
-                )
+                .primary_action(widget::button::destructive(fl!("remove")).on_press(
+                    DeviceMessage::Soundcore(SoundcoreMessage::ConfirmRemoveDualDevice),
+                ))
                 .secondary_action(
-                    widget::button::text(fl!("cancel")).on_press(DeviceMessage::Soundcore(
-                        SoundcoreMessage::CancelDialog,
-                    )),
+                    widget::button::text(fl!("cancel"))
+                        .on_press(DeviceMessage::Soundcore(SoundcoreMessage::CancelDialog)),
                 )
                 .into(),
             SoundcoreDialog::ConnectNewDeviceConfirm => widget::dialog()
                 .title(fl!("connect-new-device"))
                 .body(fl!("connect-new-device-disconnect-confirm"))
-                .primary_action(
-                    widget::button::suggested(fl!("confirm")).on_press(
-                        DeviceMessage::Soundcore(SoundcoreMessage::ConfirmConnectNewDevice),
-                    ),
-                )
+                .primary_action(widget::button::suggested(fl!("confirm")).on_press(
+                    DeviceMessage::Soundcore(SoundcoreMessage::ConfirmConnectNewDevice),
+                ))
                 .secondary_action(
-                    widget::button::text(fl!("cancel")).on_press(DeviceMessage::Soundcore(
-                        SoundcoreMessage::CancelDialog,
-                    )),
+                    widget::button::text(fl!("cancel"))
+                        .on_press(DeviceMessage::Soundcore(SoundcoreMessage::CancelDialog)),
                 )
                 .into(),
         })
@@ -478,14 +466,12 @@ impl SoundcoreUiState {
                 has_quick_presets,
                 content_width,
             ),
-            SoundcoreRoute::SoundEffects | SoundcoreRoute::CustomEqualizer => {
-                sound_effects::view(
-                    settings,
-                    self.preset_expanded,
-                    self.eq_import_export_open,
-                    content_width,
-                )
-            }
+            SoundcoreRoute::SoundEffects | SoundcoreRoute::CustomEqualizer => sound_effects::view(
+                settings,
+                self.preset_expanded,
+                self.eq_import_export_open,
+                content_width,
+            ),
             SoundcoreRoute::Controls => {
                 controls::view(settings, self.picking_gesture, content_width)
             }
@@ -551,7 +537,10 @@ mod tests {
     #[test]
     fn tab_navigation_and_back_cleanup() {
         let mut settings = HashMap::new();
-        settings.insert(SettingId::VolumeAdjustments, eq_setting(false, 8, vec![10; 8]));
+        settings.insert(
+            SettingId::VolumeAdjustments,
+            eq_setting(false, 8, vec![10; 8]),
+        );
         settings.insert(
             SettingId::LimitHighVolume,
             SettingUiState {

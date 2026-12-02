@@ -12,7 +12,9 @@ use openscq30_lib::{
 };
 
 use crate::{
-    device_settings::{Message as DeviceMessage, SettingUiState, quick_presets::Message as QpMessage},
+    device_settings::{
+        Message as DeviceMessage, SettingUiState, quick_presets::Message as QpMessage,
+    },
     fl, icons,
     soundcore::{
         SoundcoreMessage, SoundcoreRoute, artwork, battery,
@@ -24,8 +26,8 @@ use crate::{
         sound_effects::eq_curve_canvas,
     },
     theme::{
-        SoundcorePalette, desktop_page, nav_row, pill_button_style, secondary_text,
-        soundcore_card, soundcore_divider, soundcore_grouped_card, transparent_row_button_style,
+        SoundcorePalette, desktop_page, nav_row, pill_button_style, secondary_text, soundcore_card,
+        soundcore_divider, soundcore_grouped_card, transparent_row_button_style,
     },
 };
 
@@ -56,13 +58,16 @@ pub fn view<'a>(
         right_cards.push(toggles);
     }
     if has_any_control(settings) {
-        right_cards.push(soundcore_grouped_card(nav_row(
-            fl!("controls"),
-            Some(Cow::Owned(fl!("customize-touch-controls"))),
-            None,
-            Some(icons::tinted_primary(icons::noise_control(), 22)),
-            DeviceMessage::Soundcore(SoundcoreMessage::Navigate(SoundcoreRoute::Controls)),
-        )).into());
+        right_cards.push(
+            soundcore_grouped_card(nav_row(
+                fl!("controls"),
+                Some(Cow::Owned(fl!("customize-touch-controls"))),
+                None,
+                Some(icons::tinted_primary(icons::noise_control(), 22)),
+                DeviceMessage::Soundcore(SoundcoreMessage::Navigate(SoundcoreRoute::Controls)),
+            ))
+            .into(),
+        );
     }
 
     let body: Element<'a, DeviceMessage> = if content_width >= 760.0 {
@@ -148,9 +153,15 @@ fn codec_badge<'a, M: 'a>(label: &'static str) -> Element<'a, M> {
     .class(theme::Container::custom(|theme| {
         let p = SoundcorePalette::from_theme(theme);
         widget::container::Style {
-            background: Some(Background::Color(Color { a: 0.16, ..p.accent })),
+            background: Some(Background::Color(Color {
+                a: 0.16,
+                ..p.accent
+            })),
             border: Border {
-                color: Color { a: 0.45, ..p.accent },
+                color: Color {
+                    a: 0.45,
+                    ..p.accent
+                },
                 width: 1.0,
                 radius: 6.0.into(),
             },
@@ -161,7 +172,9 @@ fn codec_badge<'a, M: 'a>(label: &'static str) -> Element<'a, M> {
     .into()
 }
 
-fn active_sound_card<'a>(settings: &'a HashMap<SettingId, SettingUiState>) -> Element<'a, DeviceMessage> {
+fn active_sound_card<'a>(
+    settings: &'a HashMap<SettingId, SettingUiState>,
+) -> Element<'a, DeviceMessage> {
     let eq_label = current_eq_label(settings);
     let (eq_spec, values) = active_eq_values(settings);
     let (min_val, max_val) = eq_spec.map_or((-60, 60), |s| (s.min, s.max));
@@ -227,7 +240,13 @@ fn quick_presets_shortcut_card<'a>(quick_presets: &'a [QuickPreset]) -> Element<
         col = col.push(secondary_text(fl!("no-quick-presets-hint"), 12.0));
     } else {
         let mut grid = widget::column::with_capacity(2).spacing(8);
-        for (chunk_idx, chunk) in quick_presets.iter().take(4).collect::<Vec<_>>().chunks(2).enumerate() {
+        for (chunk_idx, chunk) in quick_presets
+            .iter()
+            .take(4)
+            .collect::<Vec<_>>()
+            .chunks(2)
+            .enumerate()
+        {
             let mut row = widget::row::with_capacity(2).spacing(8);
             for (offset, preset) in chunk.iter().enumerate() {
                 let idx = chunk_idx * 2 + offset;
@@ -241,7 +260,9 @@ fn quick_presets_shortcut_card<'a>(quick_presets: &'a [QuickPreset]) -> Element<
                     .class(pill_button_style(false, false))
                     .padding([8, 10])
                     .width(Length::Fill)
-                    .on_press(DeviceMessage::QuickPresets(QpMessage::ActivateQuickPreset(idx))),
+                    .on_press(DeviceMessage::QuickPresets(
+                        QpMessage::ActivateQuickPreset(idx),
+                    )),
                 );
             }
             if chunk.len() == 1 {
@@ -333,19 +354,16 @@ fn ambient_sound_card<'a>(
         let wind_detected = get_bool_info(settings, SettingId::WindNoiseDetected);
         let label_col = widget::column::with_capacity(2)
             .push(widget::text::body(fl!("wind-noise-reduction")).size(14))
-            .push_maybe(wind_detected.then(|| {
-                crate::theme::accent_text(fl!("wind-detected"), 12.0)
-            }))
+            .push_maybe(
+                wind_detected.then(|| crate::theme::accent_text(fl!("wind-detected"), 12.0)),
+            )
             .spacing(2)
             .width(Length::Fill);
 
         let wind_row = widget::row![
             label_col,
             widget::toggler(wind_enabled).on_toggle(|enabled| {
-                DeviceMessage::SetSetting(
-                    SettingId::WindNoiseSuppression,
-                    Value::Bool(enabled),
-                )
+                DeviceMessage::SetSetting(SettingId::WindNoiseSuppression, Value::Bool(enabled))
             }),
         ]
         .spacing(12)
@@ -393,8 +411,7 @@ fn noise_canceling_controls<'a>(
         col = col.push(pills);
 
         if mode.as_ref() == "Manual" {
-            if let Some((range, level)) = get_i32_range(settings, SettingId::ManualNoiseCanceling)
-            {
+            if let Some((range, level)) = get_i32_range(settings, SettingId::ManualNoiseCanceling) {
                 col = col.push(level_selector(
                     fl!("anc-level"),
                     SettingId::ManualNoiseCanceling,
@@ -434,8 +451,7 @@ fn noise_canceling_controls<'a>(
                 col = col.push(scene_row);
             }
         } else if mode.as_ref() == "Adaptive" {
-            if let Some(adaptive_strength) = get_info(settings, SettingId::AdaptiveNoiseCanceling)
-            {
+            if let Some(adaptive_strength) = get_info(settings, SettingId::AdaptiveNoiseCanceling) {
                 col = col.push(
                     widget::row![
                         widget::text::body(fl!("adaptive-strength"))
@@ -446,8 +462,7 @@ fn noise_canceling_controls<'a>(
                     .align_y(Alignment::Center),
                 );
             }
-            if let Some(realtime) =
-                get_toggle(settings, SettingId::RealTimeAdaptiveNoiseCanceling)
+            if let Some(realtime) = get_toggle(settings, SettingId::RealTimeAdaptiveNoiseCanceling)
             {
                 col = col.push(
                     widget::row![
@@ -464,10 +479,9 @@ fn noise_canceling_controls<'a>(
                     .align_y(Alignment::Center),
                 );
             }
-            if let Some((range, sens)) = get_i32_range(
-                settings,
-                SettingId::AdaptiveNoiseCancelingSensitivityLevel,
-            ) {
+            if let Some((range, sens)) =
+                get_i32_range(settings, SettingId::AdaptiveNoiseCancelingSensitivityLevel)
+            {
                 col = col.push(level_selector(
                     fl!("adaptive-sensitivity"),
                     SettingId::AdaptiveNoiseCancelingSensitivityLevel,
@@ -643,9 +657,8 @@ fn toggle_tile<'a>(
     }
     widget::row![
         text_col,
-        widget::toggler(checked).on_toggle(move |v| {
-            DeviceMessage::SetSetting(setting_id, Value::Bool(v))
-        }),
+        widget::toggler(checked)
+            .on_toggle(move |v| { DeviceMessage::SetSetting(setting_id, Value::Bool(v)) }),
     ]
     .spacing(12)
     .align_y(Alignment::Center)

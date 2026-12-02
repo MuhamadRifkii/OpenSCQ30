@@ -12,7 +12,9 @@ use crate::{
     fl, icons,
     soundcore::{
         SoundcoreMessage, battery,
-        helpers::{get_optional_select, get_select, get_toggle, has_setting, localized_select_value},
+        helpers::{
+            get_optional_select, get_select, get_toggle, has_setting, localized_select_value,
+        },
     },
     theme::{
         SoundcorePalette, desktop_page, pill_button_style, secondary_text, sidebar_button_style,
@@ -107,11 +109,7 @@ pub fn view<'a>(
         left_col.width(Length::Fill).into()
     };
 
-    desktop_page(
-        widget::column![header, body]
-            .spacing(14)
-            .padding([4, 0]),
-    )
+    desktop_page(widget::column![header, body].spacing(14).padding([4, 0]))
 }
 
 fn inspector_panel<'a>(

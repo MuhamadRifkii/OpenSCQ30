@@ -165,9 +165,10 @@ impl QuickPresetsModel {
             .width(Length::Fill)
             .into()
         } else {
-            crate::theme::soundcore_card(
-                widget::text(fl!("loading-item", item = fl!("quick-presets"))),
-            )
+            crate::theme::soundcore_card(widget::text(fl!(
+                "loading-item",
+                item = fl!("quick-presets")
+            )))
             .into()
         }
     }

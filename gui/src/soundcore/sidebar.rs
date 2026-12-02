@@ -12,7 +12,9 @@ use crate::{
     fl, icons,
     soundcore::{
         SoundcoreMessage, SoundcoreRoute, artwork, battery,
-        helpers::{extract_battery_summary, get_toggle, has_any_control, has_setting, has_sound_effects},
+        helpers::{
+            extract_battery_summary, get_toggle, has_any_control, has_setting, has_sound_effects,
+        },
     },
     theme::{
         SOUNDCORE_CORAL, SOUNDCORE_GREEN, SoundcorePalette, elevated_card_style, pill_button_style,
@@ -117,7 +119,10 @@ pub fn desktop_sidebar<'a>(
                         .class(theme::Container::custom(|theme| {
                             let p = SoundcorePalette::from_theme(theme);
                             widget::container::Style {
-                                background: Some(Background::Color(Color { a: 0.18, ..p.accent })),
+                                background: Some(Background::Color(Color {
+                                    a: 0.18,
+                                    ..p.accent
+                                })),
                                 border: Border {
                                     color: Color { a: 0.4, ..p.accent },
                                     width: 1.0,

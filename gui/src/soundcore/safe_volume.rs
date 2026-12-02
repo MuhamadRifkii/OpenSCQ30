@@ -3,8 +3,7 @@ use std::collections::HashMap;
 use cosmic::{
     Element, Theme,
     iced::{
-        self, Alignment, Background, Border, Color, Length, Point, Rectangle,
-        alignment::Vertical,
+        self, Alignment, Background, Border, Color, Length, Point, Rectangle, alignment::Vertical,
         core::text::Alignment as TextAlignment,
     },
     theme, widget,
@@ -72,7 +71,10 @@ pub fn view<'a>(
     .width(Length::Fill);
 
     let (status_text, status_color) = match status_level {
-        VolumeStatusLevel::Normal => (fl!("volume-status-normal"), SoundcorePalette::from_color_cyan()),
+        VolumeStatusLevel::Normal => (
+            fl!("volume-status-normal"),
+            SoundcorePalette::from_color_cyan(),
+        ),
         VolumeStatusLevel::Acceptable => (fl!("volume-status-acceptable"), SOUNDCORE_AMBER),
         VolumeStatusLevel::High => (fl!("volume-status-high"), SOUNDCORE_CORAL),
     };
@@ -172,10 +174,7 @@ pub fn view<'a>(
                     .spacing(4)
                     .width(Length::Fill),
                     widget::toggler(limit_enabled).on_toggle(|enabled| {
-                        DeviceMessage::SetSetting(
-                            SettingId::LimitHighVolume,
-                            Value::Bool(enabled),
-                        )
+                        DeviceMessage::SetSetting(SettingId::LimitHighVolume, Value::Bool(enabled))
                     }),
                 ]
                 .spacing(12)
@@ -221,11 +220,8 @@ pub fn view<'a>(
 
         right_items.push(
             soundcore_card(
-                widget::column![
-                    widget::text::body(fl!("db-refresh-rate")).size(15),
-                    pills,
-                ]
-                .spacing(12),
+                widget::column![widget::text::body(fl!("db-refresh-rate")).size(15), pills,]
+                    .spacing(12),
             )
             .into(),
         );
@@ -252,11 +248,7 @@ pub fn view<'a>(
         col.width(Length::Fill).into()
     };
 
-    desktop_page(
-        widget::column![header, body]
-            .spacing(14)
-            .padding([4, 0]),
-    )
+    desktop_page(widget::column![header, body].spacing(14).padding([4, 0]))
 }
 
 trait PaletteStaticExt {
@@ -292,7 +284,10 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for SmileyFaceCanvas
         let cy = h / 2.0;
         let r = w.min(h) / 2.0 - 1.0;
 
-        frame.fill(&widget::canvas::Path::circle(Point::new(cx, cy), r), self.color);
+        frame.fill(
+            &widget::canvas::Path::circle(Point::new(cx, cy), r),
+            self.color,
+        );
 
         let eye_color = Color::from_rgb(0.08, 0.09, 0.11);
         frame.fill(
@@ -383,11 +378,18 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for DecibelMeterCanv
             let frac = db_step as f32 / max_scale;
             let y = bottom_y - tube_h * frac;
             let is_major = db_step == 0 || db_step == self.limit_db || db_step == 100;
-            let line_start = if is_major { ticks_left } else { ticks_right - 14.0 };
+            let line_start = if is_major {
+                ticks_left
+            } else {
+                ticks_right - 14.0
+            };
             let tick_color = if frac <= db_frac && self.has_reading {
                 active_color
             } else {
-                Color { a: 0.25, ..p.text_secondary }
+                Color {
+                    a: 0.25,
+                    ..p.text_secondary
+                }
             };
             frame.stroke(
                 &widget::canvas::Path::line(Point::new(line_start, y), Point::new(ticks_right, y)),
@@ -443,12 +445,18 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for DecibelMeterCanv
                 VolumeStatusLevel::High => (
                     SOUNDCORE_CORAL,
                     SOUNDCORE_AMBER,
-                    Color { a: 0.45, ..SOUNDCORE_CORAL },
+                    Color {
+                        a: 0.45,
+                        ..SOUNDCORE_CORAL
+                    },
                 ),
                 VolumeStatusLevel::Acceptable | VolumeStatusLevel::Normal => (
                     p.accent,
                     SOUNDCORE_BLUE,
-                    Color { a: 0.42, ..SOUNDCORE_BLUE },
+                    Color {
+                        a: 0.42,
+                        ..SOUNDCORE_BLUE
+                    },
                 ),
             };
 
@@ -465,7 +473,9 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for DecibelMeterCanv
                     let t = i as f32 / samples as f32;
                     let x = l + (r - l) * t;
                     let wy = (fill_surface_y
-                        + amp * (t * std::f32::consts::TAU * 1.1 - self.wave_phase * 0.85 + 1.4).sin())
+                        + amp
+                            * (t * std::f32::consts::TAU * 1.1 - self.wave_phase * 0.85 + 1.4)
+                                .sin())
                     .clamp(top_y + 4.0, b_y);
                     b.line_to(Point::new(x, wy));
                 }

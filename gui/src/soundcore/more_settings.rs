@@ -54,9 +54,8 @@ pub fn view<'a>(
                 widget::container(
                     widget::row![
                         widget::text::body(label).size(14.5).width(Length::Fill),
-                        widget::toggler(checked).on_toggle(move |v| {
-                            DeviceMessage::SetSetting(id, Value::Bool(v))
-                        }),
+                        widget::toggler(checked)
+                            .on_toggle(move |v| { DeviceMessage::SetSetting(id, Value::Bool(v)) }),
                     ]
                     .spacing(12)
                     .align_y(Alignment::Center)
@@ -131,9 +130,7 @@ pub fn view<'a>(
             None,
             Some(Cow::Owned(state_text)),
             Some(icons::tinted_primary(icons::bluetooth(), 20)),
-            DeviceMessage::Soundcore(SoundcoreMessage::Navigate(
-                SoundcoreRoute::DualConnections,
-            )),
+            DeviceMessage::Soundcore(SoundcoreMessage::Navigate(SoundcoreRoute::DualConnections)),
         ));
     }
 
@@ -314,11 +311,7 @@ pub fn view<'a>(
             .into()
     };
 
-    desktop_page(
-        widget::column![header, body]
-            .spacing(14)
-            .padding([4, 0]),
-    )
+    desktop_page(widget::column![header, body].spacing(14).padding([4, 0]))
 }
 
 fn grouped_list<'a>(rows: Vec<Element<'a, DeviceMessage>>) -> Element<'a, DeviceMessage> {
@@ -336,9 +329,8 @@ fn grouped_list_with_header<'a>(
     title: String,
     rows: Vec<Element<'a, DeviceMessage>>,
 ) -> Element<'a, DeviceMessage> {
-    let mut col = widget::column::with_capacity(rows.len() * 2 + 1).push(
-        widget::container(secondary_text(title, 12.0)).padding([12, 16, 4, 16]),
-    );
+    let mut col = widget::column::with_capacity(rows.len() * 2 + 1)
+        .push(widget::container(secondary_text(title, 12.0)).padding([12, 16, 4, 16]));
     for (idx, row) in rows.into_iter().enumerate() {
         if idx > 0 {
             col = col.push(soundcore_divider());

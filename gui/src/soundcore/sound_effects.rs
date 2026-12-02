@@ -37,8 +37,7 @@ pub fn view<'a>(
     if let Some(default_eq) = default_presets_card(settings, preset_expanded) {
         left_items.push(default_eq);
     }
-    if let Some(custom_profiles) =
-        custom_eq::custom_profiles_card(settings, eq_import_export_open)
+    if let Some(custom_profiles) = custom_eq::custom_profiles_card(settings, eq_import_export_open)
     {
         left_items.push(custom_profiles);
     }
@@ -46,28 +45,26 @@ pub fn view<'a>(
     let has_eq_studio = has_setting(settings, SettingId::VolumeAdjustments)
         || has_setting(settings, SettingId::PresetEqualizerProfile);
 
-    let main_section: Element<'a, DeviceMessage> = if content_width >= 820.0
-        && !left_items.is_empty()
-        && has_eq_studio
-    {
-        widget::row![
-            widget::column::with_children(left_items)
-                .spacing(14)
-                .width(Length::Fixed(332.0)),
-            widget::container(custom_eq::studio_panel(settings, eq_import_export_open))
-                .width(Length::Fill),
-        ]
-        .spacing(16)
-        .align_y(Alignment::Start)
-        .width(Length::Fill)
-        .into()
-    } else {
-        let mut stack = widget::column::with_children(left_items).spacing(14);
-        if has_eq_studio {
-            stack = stack.push(custom_eq::studio_panel(settings, eq_import_export_open));
-        }
-        stack.width(Length::Fill).into()
-    };
+    let main_section: Element<'a, DeviceMessage> =
+        if content_width >= 820.0 && !left_items.is_empty() && has_eq_studio {
+            widget::row![
+                widget::column::with_children(left_items)
+                    .spacing(14)
+                    .width(Length::Fixed(332.0)),
+                widget::container(custom_eq::studio_panel(settings, eq_import_export_open))
+                    .width(Length::Fill),
+            ]
+            .spacing(16)
+            .align_y(Alignment::Start)
+            .width(Length::Fill)
+            .into()
+        } else {
+            let mut stack = widget::column::with_children(left_items).spacing(14);
+            if has_eq_studio {
+                stack = stack.push(custom_eq::studio_panel(settings, eq_import_export_open));
+            }
+            stack.width(Length::Fill).into()
+        };
 
     top = top.push(main_section);
 
@@ -100,10 +97,7 @@ fn spatial_audio_card<'a>(
                         .size(15)
                         .width(Length::Fill),
                     widget::toggler(spatial).on_toggle(|enabled| {
-                        DeviceMessage::SetSetting(
-                            SettingId::SpatialAudio,
-                            Value::Bool(enabled),
-                        )
+                        DeviceMessage::SetSetting(SettingId::SpatialAudio, Value::Bool(enabled))
                     }),
                 ]
                 .spacing(12)
@@ -174,8 +168,7 @@ fn spatial_audio_card<'a>(
                 widget::column![
                     widget::row![
                         icons::tinted_primary(icons::speaker(), 20),
-                        widget::text::title4(fl!("surround-sound"))
-                            .font(cosmic::font::semibold()),
+                        widget::text::title4(fl!("surround-sound")).font(cosmic::font::semibold()),
                     ]
                     .spacing(10)
                     .align_y(Alignment::Center),
@@ -201,8 +194,7 @@ fn default_presets_card<'a>(
         .push(
             widget::row![
                 icons::tinted_primary(icons::graphic_eq(), 20),
-                widget::text::title4(fl!("default-presets"))
-                    .font(cosmic::font::semibold()),
+                widget::text::title4(fl!("default-presets")).font(cosmic::font::semibold()),
             ]
             .spacing(10)
             .align_y(Alignment::Center),
@@ -270,9 +262,7 @@ fn default_presets_card<'a>(
                     .class(pill_button_style(false, false))
                     .padding([10, 10])
                     .width(Length::Fill)
-                    .on_press(DeviceMessage::Soundcore(
-                        SoundcoreMessage::TogglePresetMore,
-                    ))
+                    .on_press(DeviceMessage::Soundcore(SoundcoreMessage::TogglePresetMore))
                     .into()
                 }
             };
@@ -418,7 +408,13 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for EqualizerCurveCa
             Point::new(0.0, pad_y),
             Point::new(0.0, pad_y + chart_h),
         )
-        .add_stop(0.0, Color { a: 0.28, ..p.accent })
+        .add_stop(
+            0.0,
+            Color {
+                a: 0.28,
+                ..p.accent
+            },
+        )
         .add_stop(1.0, Color { a: 0.0, ..p.accent });
         frame.fill(
             &area_path,
@@ -442,9 +438,8 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for EqualizerCurveCa
         .add_stop(0.0, p.gradient_pink)
         .add_stop(1.0, p.gradient_cyan);
         let mut stroke = widget::canvas::Stroke::default().with_width(2.6);
-        stroke.style = widget::canvas::Style::Gradient(
-            widget::canvas::gradient::Gradient::Linear(line_grad),
-        );
+        stroke.style =
+            widget::canvas::Style::Gradient(widget::canvas::gradient::Gradient::Linear(line_grad));
         stroke.line_cap = widget::canvas::LineCap::Round;
         stroke.line_join = widget::canvas::LineJoin::Round;
         frame.stroke(&stroke_path, stroke);
@@ -452,10 +447,7 @@ impl<M> widget::canvas::Program<M, Theme, cosmic::Renderer> for EqualizerCurveCa
         // Anchor dots for band points
         if self.bands.len() >= 2 {
             for pt in &points {
-                frame.fill(
-                    &widget::canvas::Path::circle(*pt, 4.0),
-                    p.surface_card,
-                );
+                frame.fill(&widget::canvas::Path::circle(*pt, 4.0), p.surface_card);
                 frame.stroke(
                     &widget::canvas::Path::circle(*pt, 4.0),
                     widget::canvas::Stroke::default()
