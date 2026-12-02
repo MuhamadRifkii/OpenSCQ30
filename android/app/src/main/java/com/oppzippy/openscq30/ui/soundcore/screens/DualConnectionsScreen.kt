@@ -53,11 +53,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun DualConnectionsScreen(
-    settings: Map<String, Setting>,
-    onSetSetting: (String, Value) -> Unit,
-    onBack: () -> Unit,
-) {
+fun DualConnectionsScreen(settings: Map<String, Setting>, onSetSetting: (String, Value) -> Unit, onBack: () -> Unit) {
     val dualEnabled = settings.getSetting<Setting.ToggleSetting>(SoundcoreSettingIds.DUAL_CONNECTIONS)
     val devicesSetting =
         settings.getSetting<Setting.MultiSelectWithRemoveSetting>(SoundcoreSettingIds.DUAL_CONNECTIONS_DEVICES)

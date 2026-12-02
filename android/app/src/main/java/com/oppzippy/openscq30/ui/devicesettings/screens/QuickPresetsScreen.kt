@@ -220,10 +220,7 @@ private fun QuickPresetsList(
 }
 
 @Composable
-private fun CreateQuickPresetFloatingButton(
-    onCreate: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun CreateQuickPresetFloatingButton(onCreate: (String) -> Unit, modifier: Modifier = Modifier) {
     var isDialogShown by remember { mutableStateOf(false) }
     if (isDialogShown) {
         var name by remember { mutableStateOf("") }

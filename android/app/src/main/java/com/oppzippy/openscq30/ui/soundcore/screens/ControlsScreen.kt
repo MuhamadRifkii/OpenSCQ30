@@ -53,19 +53,10 @@ import com.oppzippy.openscq30.ui.soundcore.components.SoundcoreTopBar
 import com.oppzippy.openscq30.ui.soundcore.getSetting
 import com.oppzippy.openscq30.ui.theme.SoundcoreColors
 
-private data class CycleModeItem(
-    val settingId: String,
-    val labelRes: Int,
-    val iconRes: Int,
-    val checked: Boolean,
-)
+private data class CycleModeItem(val settingId: String, val labelRes: Int, val iconRes: Int, val checked: Boolean)
 
 @Composable
-fun ControlsScreen(
-    settings: Map<String, Setting>,
-    onSetSetting: (String, Value) -> Unit,
-    onBack: () -> Unit,
-) {
+fun ControlsScreen(settings: Map<String, Setting>, onSetSetting: (String, Value) -> Unit, onBack: () -> Unit) {
     val leftIds = remember {
         listOf(
             SoundcoreSettingIds.LEFT_SINGLE_PRESS to R.string.single_tap,

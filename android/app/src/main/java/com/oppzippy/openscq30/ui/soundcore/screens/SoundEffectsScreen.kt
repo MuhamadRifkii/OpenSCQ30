@@ -105,10 +105,12 @@ fun SoundEffectsScreen(
                 SoundcoreSettingIds.CUSTOM_EQUALIZER_PROFILE,
                 targetProfile.toValue(),
             )
+
             presetEq != null -> onSetSetting(
                 SoundcoreSettingIds.PRESET_EQUALIZER_PROFILE,
                 (null as String?).toValue(),
             )
+
             savedProfiles.isNotEmpty() -> onSetSetting(
                 SoundcoreSettingIds.CUSTOM_EQUALIZER_PROFILE,
                 savedProfiles.first().toValue(),
@@ -430,12 +432,7 @@ private fun buildQuickPresetIndices(total: Int, selectedIndex: Int?): List<Int> 
 }
 
 @Composable
-private fun PresetPill(
-    text: String,
-    isSelected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
+private fun PresetPill(text: String, isSelected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val gradientPink = SoundcoreColors.GradientPink
     val gradientCyan = SoundcoreColors.GradientCyan
     val pillColor = SoundcoreColors.SurfacePill
@@ -471,11 +468,7 @@ private fun PresetPill(
 }
 
 @Composable
-fun GradientEqualizerPreview(
-    equalizer: Equalizer,
-    values: List<Short>,
-    modifier: Modifier = Modifier,
-) {
+fun GradientEqualizerPreview(equalizer: Equalizer, values: List<Short>, modifier: Modifier = Modifier) {
     val guideColor = SoundcoreColors.Divider
     val gradientPink = SoundcoreColors.GradientPink
     val gradientCyan = SoundcoreColors.GradientCyan
@@ -558,13 +551,7 @@ fun GradientEqualizerPreview(
 private fun equalizerPointX(index: Int, count: Int, width: Float): Float =
     if (count > 1) width * (index.toFloat() / (count - 1)) else width / 2f
 
-private fun equalizerPointY(
-    value: Short,
-    minValue: Short,
-    range: Float,
-    padY: Float,
-    usableHeight: Float,
-): Float {
+private fun equalizerPointY(value: Short, minValue: Short, range: Float, padY: Float, usableHeight: Float): Float {
     val normalized = ((value - minValue).toFloat() / range).coerceIn(0f, 1f)
     return padY + usableHeight * (1f - normalized)
 }

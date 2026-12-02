@@ -85,11 +85,7 @@ private enum class VolumeStatusLevel {
 }
 
 @Composable
-fun SafeVolumeScreen(
-    settings: Map<String, Setting>,
-    onSetSetting: (String, Value) -> Unit,
-    onBack: () -> Unit,
-) {
+fun SafeVolumeScreen(settings: Map<String, Setting>, onSetSetting: (String, Value) -> Unit, onBack: () -> Unit) {
     val limitEnabled = settings.getSetting<Setting.ToggleSetting>(SoundcoreSettingIds.LIMIT_HIGH_VOLUME)
     val dbLimit = settings.getSetting<Setting.I32RangeSetting>(SoundcoreSettingIds.LIMIT_HIGH_VOLUME_DB_LIMIT)
     val refreshRate =
@@ -616,6 +612,7 @@ private fun SafeVolumeFaceIcon(level: VolumeStatusLevel) {
                     size = androidx.compose.ui.geometry.Size(size.width * 0.44f, size.height * 0.32f),
                 )
             }
+
             VolumeStatusLevel.Acceptable -> {
                 drawArc(
                     color = inkColor,
@@ -627,6 +624,7 @@ private fun SafeVolumeFaceIcon(level: VolumeStatusLevel) {
                     style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
+
             VolumeStatusLevel.High -> {
                 drawLine(
                     color = inkColor,

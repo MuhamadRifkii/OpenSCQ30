@@ -47,35 +47,26 @@ fun isRtlLayout(): Boolean = LocalLayoutDirection.current == LayoutDirection.Rtl
  * -1 => exits left (slides Right -> Left on back; opens Left -> Right)
  * +1 => exits right (slides Left -> Right on back; opens Right -> Left)
  */
-fun popExitSignForDirection(
-    direction: BackTransitionDirection,
-    swipeEdge: Int? = null,
-    isRtl: Boolean = false,
-): Int = when (direction) {
-    BackTransitionDirection.LeftToRightOpen -> -1
-    BackTransitionDirection.RightToLeftOpen -> 1
-    BackTransitionDirection.FollowSwipeEdge -> when (swipeEdge) {
-        BackEventCompat.EDGE_LEFT -> 1
-        BackEventCompat.EDGE_RIGHT -> -1
-        else -> if (isRtl) -1 else 1
-    }
-}
+fun popExitSignForDirection(direction: BackTransitionDirection, swipeEdge: Int? = null, isRtl: Boolean = false): Int =
+    when (direction) {
+        BackTransitionDirection.LeftToRightOpen -> -1
 
-fun appEnterTransition(
-    enabled: Boolean,
-    direction: BackTransitionDirection,
-    isRtl: Boolean,
-): EnterTransition {
+        BackTransitionDirection.RightToLeftOpen -> 1
+
+        BackTransitionDirection.FollowSwipeEdge -> when (swipeEdge) {
+            BackEventCompat.EDGE_LEFT -> 1
+            BackEventCompat.EDGE_RIGHT -> -1
+            else -> if (isRtl) -1 else 1
+        }
+    }
+
+fun appEnterTransition(enabled: Boolean, direction: BackTransitionDirection, isRtl: Boolean): EnterTransition {
     if (!enabled) return EnterTransition.None
     val popExitSign = popExitSignForDirection(direction, null, isRtl)
     return slideInHorizontally(SlideSpringSpec) { width -> width * popExitSign }
 }
 
-fun appExitTransition(
-    enabled: Boolean,
-    direction: BackTransitionDirection,
-    isRtl: Boolean,
-): ExitTransition {
+fun appExitTransition(enabled: Boolean, direction: BackTransitionDirection, isRtl: Boolean): ExitTransition {
     if (!enabled) return ExitTransition.None
     val popExitSign = popExitSignForDirection(direction, null, isRtl)
     return slideOutHorizontally(SlideSpringSpec) { width -> -(width / 4) * popExitSign }
@@ -144,5 +135,5 @@ fun AnimatedContentTransitionScope<Boolean>.rootTransitionSpec(
             appPopEnterTransition(true, direction, null, isRtl) togetherWith
                 appPopExitTransition(true, direction, null, isRtl)
         }
-    ).using(SizeTransform(clip = false))
+        ).using(SizeTransform(clip = false))
 }

@@ -35,11 +35,7 @@ import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.ui.theme.SoundcoreColors
 
 @Composable
-fun SoundcoreTopBar(
-    title: String? = null,
-    onBack: () -> Unit,
-    actions: @Composable () -> Unit = {},
-) {
+fun SoundcoreTopBar(title: String? = null, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -88,10 +84,7 @@ fun SoundcoreCard(
 }
 
 @Composable
-fun SoundcoreGroupedCard(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
+fun SoundcoreGroupedCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -265,11 +258,7 @@ private fun CanvasBorderCircle(color: Color) {
 }
 
 @Composable
-fun SoundcoreInfoRow(
-    title: String,
-    value: String,
-    onClick: (() -> Unit)? = null,
-) {
+fun SoundcoreInfoRow(title: String, value: String, onClick: (() -> Unit)? = null) {
     val modifier = if (onClick != null) {
         Modifier
             .fillMaxWidth()

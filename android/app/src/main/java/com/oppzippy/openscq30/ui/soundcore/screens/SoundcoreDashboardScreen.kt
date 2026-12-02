@@ -258,10 +258,7 @@ fun SoundcoreDashboardScreen(
 }
 
 @Composable
-private fun AmbientSoundCard(
-    settings: Map<String, Setting>,
-    onSetSetting: (String, Value) -> Unit,
-) {
+private fun AmbientSoundCard(settings: Map<String, Setting>, onSetSetting: (String, Value) -> Unit) {
     val ambientSoundMode = settings.getSetting<Setting.SelectSetting>(SoundcoreSettingIds.AMBIENT_SOUND_MODE)
         ?: return
     val noiseCancelingMode = settings.getSetting<Setting.SelectSetting>(SoundcoreSettingIds.NOISE_CANCELING_MODE)
@@ -323,8 +320,11 @@ private fun AmbientSoundCard(
                 val isSelected = ambientSoundMode.value == option
                 val label = when (option) {
                     "NoiseCanceling" -> stringResource(R.string.noise_cancellation)
+
                     "Normal" -> stringResource(R.string.normal_mode)
+
                     "Transparency" -> stringResource(R.string.transparency)
+
                     else -> {
                         val idx = ambientSoundMode.setting.options.indexOf(option)
                         ambientSoundMode.setting.localizedOptions.getOrElse(idx) { option }
@@ -598,12 +598,7 @@ private fun SegmentedOptionRow(
 }
 
 @Composable
-private fun ManualAncLevelBar(
-    value: Int,
-    min: Int,
-    max: Int,
-    onValueChange: (Int) -> Unit,
-) {
+private fun ManualAncLevelBar(value: Int, min: Int, max: Int, onValueChange: (Int) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -656,12 +651,7 @@ private fun ManualAncLevelBar(
 }
 
 @Composable
-private fun SensitivitySliderBox(
-    value: Int,
-    min: Int,
-    max: Int,
-    onChange: (Int) -> Unit,
-) {
+private fun SensitivitySliderBox(value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
     val (displayedValue, setDisplayedValue) = throttledState(
         value = value,
         duration = 250,

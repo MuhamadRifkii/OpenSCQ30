@@ -77,11 +77,7 @@ data class ConnectedBatteryInfo(
 }
 
 @Composable
-fun SoundcoreBatteryStrip(
-    battery: ConnectedBatteryInfo,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-) {
+fun SoundcoreBatteryStrip(battery: ConnectedBatteryInfo, modifier: Modifier = Modifier, compact: Boolean = false) {
     val spacing = if (compact) 14.dp else 24.dp
     val barWidth = if (compact) 46.dp else 64.dp
     val fontSize = if (compact) 11.sp else 13.sp
@@ -172,7 +168,9 @@ private fun BatteryBadgeItem(
         ) {
             when (side) {
                 BatteryBadgeKind.Left -> SideBadgeIcon(isLeft = true, color = labelColor, size = iconSize)
+
                 BatteryBadgeKind.Right -> SideBadgeIcon(isLeft = false, color = labelColor, size = iconSize)
+
                 BatteryBadgeKind.Case -> Icon(
                     painter = painterResource(R.drawable.earbud_case_24px),
                     contentDescription = null,
@@ -202,11 +200,7 @@ private fun BatteryBadgeItem(
  * Vector-drawn circular L / R icon so it stays geometrically centered regardless of font padding or scaling.
  */
 @Composable
-private fun SideBadgeIcon(
-    isLeft: Boolean,
-    color: Color,
-    size: Dp,
-) {
+private fun SideBadgeIcon(isLeft: Boolean, color: Color, size: Dp) {
     val letterPath = remember { Path() }
     Canvas(modifier = Modifier.size(size)) {
         val w = this.size.width
